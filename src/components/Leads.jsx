@@ -162,7 +162,21 @@ const Leads = () => {
     return <span className={`badge ${statusInfo.class} fw-medium`}>{statusInfo.label}</span>;
   };
 
-  const getPaymentBadge = (status) => {
+  const getPaymentBadge = (status, latestPaymentStatus) => {
+    if (latestPaymentStatus === 'refund') {
+      return (
+        <span className="badge bg-warning-subtle text-dark border border-warning fw-medium">
+          Refunded
+        </span>
+      );
+    }
+    if (status !== 'received' && latestPaymentStatus === 'failed') {
+      return (
+        <span className="badge bg-danger-subtle text-danger border border-danger fw-medium">
+          Payment Failed
+        </span>
+      );
+    }
     const statusMap = {
       not_received: { class: 'bg-danger-subtle text-danger border border-danger-subtle', label: 'Unpaid' },
       received: { class: 'bg-success-subtle text-success border border-success-subtle', label: 'Received' },
@@ -176,7 +190,20 @@ const Leads = () => {
 
   const isBookingPayable = (record) => {
     if (!record) return false;
-    return record.customerPayment !== 'received' && record.workStatus !== 'cancel';
+    return (
+      record.customerPayment !== 'received' &&
+      record.workStatus !== 'cancel' &&
+      record.latestPaymentStatus !== 'refund'
+    );
+  };
+
+  const isBookingRefundable = (record) => {
+    if (!record) return false;
+    return (
+      record.customerPayment === 'received' &&
+      record.latestPaymentStatus !== 'refund' &&
+      record.workStatus !== 'close'
+    );
   };
 
   const renderActionButtons = (record) => (
@@ -191,6 +218,14 @@ const Leads = () => {
       </button>
       <button
         type="button"
+        className="btn btn-sm btn-outline-secondary px-2 py-1"
+        onClick={() => handleOpenBookingModal(record, 'logs')}
+        title="View Status, Broadcast & Notification Logs"
+      >
+        <i className="bi bi-journal-text"></i>
+      </button>
+      <button
+        type="button"
         className="btn btn-sm btn-outline-warning px-2 py-1"
         onClick={() => handleOpenBookingModal(record, 'status')}
         title="Change Lead Status"
@@ -199,9 +234,17 @@ const Leads = () => {
       </button>
       <button
         type="button"
-        className="btn btn-sm btn-outline-info px-2 py-1"
+        className={`btn btn-sm ${
+          record.customerPayment === 'received' && !record.acceptedPartnerId
+            ? 'btn-info text-white fw-semibold'
+            : 'btn-outline-info'
+        } px-2 py-1`}
         onClick={() => handleOpenBookingModal(record, 'reassign')}
-        title="Re-assign Partner"
+        title={
+          record.customerPayment === 'received' && !record.acceptedPartnerId
+            ? 'Paid Order — Assign Partner Manually'
+            : 'Assign / Re-assign Partner'
+        }
       >
         <i className="bi bi-person-lines-fill"></i>
       </button>
@@ -212,14 +255,34 @@ const Leads = () => {
           onClick={() => handlePayBooking(record)}
           title={`Pay ${formatCurrency(record.total)}`}
         >
-          <i className="bi bi-credit-card me-1"></i>Pay
+          <i className="bi bi-credit-card me-1"></i>
+          {record.latestPaymentStatus === 'failed' ? 'Retry Pay' : 'Pay'}
         </button>
       ) : record.customerPayment === 'received' ? (
+        <>
+          <span
+            className="badge bg-success-subtle text-success border border-success px-2 py-1 text-nowrap"
+            title="Payment Completed"
+          >
+            <i className="bi bi-check-circle-fill me-1"></i>Paid
+          </span>
+          {isBookingRefundable(record) && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger px-2 py-1 text-nowrap"
+              onClick={() => handleOpenBookingModal(record, 'details')}
+              title="Refund Payment"
+            >
+              <i className="bi bi-arrow-counterclockwise"></i>
+            </button>
+          )}
+        </>
+      ) : record.latestPaymentStatus === 'refund' ? (
         <span
-          className="badge bg-success-subtle text-success border border-success px-2 py-1 text-nowrap"
-          title="Payment Completed"
+          className="badge bg-warning-subtle text-dark border border-warning px-2 py-1 text-nowrap"
+          title="Payment Refunded"
         >
-          <i className="bi bi-check-circle-fill me-1"></i>Paid
+          <i className="bi bi-arrow-counterclockwise me-1"></i>Refunded
         </span>
       ) : null}
     </div>
@@ -442,7 +505,7 @@ const Leads = () => {
                         <td>
                           <div className="d-flex flex-wrap align-items-center gap-1">
                             {getStatusBadge(record.workStatus)}
-                            {getPaymentBadge(record.customerPayment)}
+                            {getPaymentBadge(record.customerPayment, record.latestPaymentStatus)}
                           </div>
                         </td>
 
@@ -474,7 +537,7 @@ const Leads = () => {
 
                     <div className="d-flex flex-wrap gap-1 mb-2">
                       {getStatusBadge(record.workStatus)}
-                      {getPaymentBadge(record.customerPayment)}
+                      {getPaymentBadge(record.customerPayment, record.latestPaymentStatus)}
                     </div>
 
                     <div className="row g-2 small text-muted mb-3">

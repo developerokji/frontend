@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { bookingsAPI } from '../../services/api';
+import { bookingsAPI, paymentAPI } from '../../services/api';
 
 const WORK_STATUS_OPTIONS = [
   { value: 'pending', label: 'Pending' },
@@ -48,6 +48,11 @@ const BookingModal = ({
   const [selectedPartnerId, setSelectedPartnerId] = useState('');
   const [reassignReason, setReassignReason] = useState('');
   const [reassignSaving, setReassignSaving] = useState(false);
+
+  // Refund state
+  const [refunding, setRefunding] = useState(false);
+  const [showRefundConfirm, setShowRefundConfirm] = useState(false);
+  const [refundReason, setRefundReason] = useState('');
 
   // Feedback alerts
   const [feedback, setFeedback] = useState({ type: '', message: '' });
@@ -201,12 +206,55 @@ const BookingModal = ({
   const canPay =
     currentBooking &&
     currentBooking.customerPayment !== 'received' &&
-    currentBooking.workStatus !== 'cancel';
+    currentBooking.workStatus !== 'cancel' &&
+    currentBooking.latestPaymentStatus !== 'refund';
+
+  const canRefund =
+    currentBooking &&
+    currentBooking.customerPayment === 'received' &&
+    currentBooking.latestPaymentStatus !== 'refund' &&
+    currentBooking.workStatus !== 'close';
 
   const handleProceedToPayment = () => {
     if (!currentBooking?.id) return;
     handleClose();
     navigate(`/payment/${currentBooking.id}`);
+  };
+
+  const handleRefundPayment = async () => {
+    if (!currentBooking?.id) return;
+    setRefunding(true);
+    setFeedback({ type: '', message: '' });
+    try {
+      const reasonText =
+        refundReason.trim() || 'Refunded by admin (no partner assigned / cancelled)';
+      await paymentAPI.refund(currentBooking.id, reasonText);
+      const updated = await bookingsAPI.getById(currentBooking.id);
+      if (updated) {
+        setDetailData(updated);
+        syncFormWithBooking(updated);
+      }
+      setShowRefundConfirm(false);
+      setRefundReason('');
+      if (onBookingUpdated) {
+        onBookingUpdated(updated);
+      }
+      setFeedback({
+        type: 'success',
+        message: `Payment of ${formatCurrency(currentBooking.total)} refunded and booking cancelled successfully!`,
+      });
+    } catch (err) {
+      console.error('Refund error:', err);
+      setFeedback({
+        type: 'danger',
+        message:
+          err.response?.data?.message ||
+          err.message ||
+          'Failed to process refund. Please try again.',
+      });
+    } finally {
+      setRefunding(false);
+    }
   };
 
   const handleStatusSubmit = async (e) => {
@@ -304,6 +352,89 @@ const BookingModal = ({
   const otherEligiblePartners = eligiblePartners.filter(
     (p) => !(p.isCurrentPartner || p.isCurrentlyAssigned)
   );
+  const statusLogs = Array.isArray(currentBooking.statusLogs) ? currentBooking.statusLogs : [];
+  const distributionLogs = Array.isArray(currentBooking.distributionLogs)
+    ? currentBooking.distributionLogs
+    : [];
+  const notificationLogs = Array.isArray(currentBooking.notificationLogs)
+    ? currentBooking.notificationLogs
+    : [];
+  const totalLogCount =
+    statusLogs.length +
+    distributionLogs.length +
+    notificationLogs.length +
+    (Array.isArray(currentBooking.leadHistory) ? currentBooking.leadHistory.length : 0);
+
+  const getLogActionBadge = (action) => {
+    const map = {
+      booking_created_pending_payment: {
+        class: 'bg-info-subtle text-dark border border-info',
+        icon: 'bi-cart-plus',
+        label: 'Order Created (Awaiting Payment)',
+      },
+      lead_broadcasted_after_payment: {
+        class: 'bg-primary-subtle text-primary border border-primary',
+        icon: 'bi-broadcast-pin',
+        label: 'Payment Verified & Broadcasted to Partners',
+      },
+      paid_no_partner_available_manual_assignment_needed: {
+        class: 'bg-warning-subtle text-dark border border-warning',
+        icon: 'bi-exclamation-triangle',
+        label: 'Paid — No Partner Available (Manual Assign Needed)',
+      },
+      partner_accepted_lead: {
+        class: 'bg-success-subtle text-success border border-success',
+        icon: 'bi-person-check-fill',
+        label: 'Partner Accepted Lead',
+      },
+      partner_rejected_lead: {
+        class: 'bg-danger-subtle text-danger border border-danger',
+        icon: 'bi-person-x-fill',
+        label: 'Partner Declined Lead',
+      },
+      partner_reassigned: {
+        class: 'bg-warning-subtle text-dark border border-warning',
+        icon: 'bi-arrow-repeat',
+        label: 'Partner Assigned / Re-assigned by Admin',
+      },
+      status_updated: {
+        class: 'bg-secondary-subtle text-dark border border-secondary',
+        icon: 'bi-sliders',
+        label: 'Status Updated',
+      },
+      payment_status_updated: {
+        class: 'bg-success-subtle text-success border border-success',
+        icon: 'bi-currency-rupee',
+        label: 'Payment Status Updated',
+      },
+      payment_refunded: {
+        class: 'bg-warning-subtle text-dark border border-warning',
+        icon: 'bi-arrow-counterclockwise',
+        label: 'Payment Refunded & Order Cancelled',
+      },
+      booking_cancelled: {
+        class: 'bg-danger-subtle text-danger border border-danger',
+        icon: 'bi-x-octagon-fill',
+        label: 'Booking Cancelled',
+      },
+      booking_completed: {
+        class: 'bg-success text-white',
+        icon: 'bi-check-circle-fill',
+        label: 'Booking Completed',
+      },
+    };
+    const info = map[action] || {
+      class: 'bg-light text-dark border',
+      icon: 'bi-activity',
+      label: String(action || 'Activity').replace(/_/g, ' '),
+    };
+    return (
+      <span className={`badge ${info.class} fw-semibold`}>
+        <i className={`bi ${info.icon} me-1`}></i>
+        {info.label}
+      </span>
+    );
+  };
 
   return (
     <div
@@ -376,6 +507,25 @@ const BookingModal = ({
                   </span>
                 </button>
               </li>
+              <li className="nav-item">
+                <button
+                  type="button"
+                  className={`nav-link fw-semibold ${activeTab === 'logs' ? 'active text-primary' : 'text-muted'}`}
+                  onClick={() => {
+                    setActiveTab('logs');
+                    setFeedback({ type: '', message: '' });
+                    fetchBookingDetail(currentBooking.id);
+                  }}
+                >
+                  <i className="bi bi-journal-text me-1"></i>
+                  Status Logs
+                  {totalLogCount > 0 && (
+                    <span className="badge bg-secondary-subtle text-dark ms-2">
+                      {totalLogCount}
+                    </span>
+                  )}
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -413,6 +563,97 @@ const BookingModal = ({
             {/* ==================== TAB 1: LEAD DETAILS ==================== */}
             {activeTab === 'details' && (
               <div className="row g-4">
+                {currentBooking.customerPayment === 'received' &&
+                  !currentBooking.acceptedPartnerId &&
+                  currentBooking.workStatus !== 'cancel' && (
+                    <div className="col-12">
+                      <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-0">
+                        <div>
+                          <i className="bi bi-exclamation-triangle-fill me-2"></i>
+                          <strong>Payment Received — Awaiting Partner Assignment:</strong> No
+                          partner has accepted this lead yet. You can manually assign an eligible
+                          partner or refund the customer.
+                        </div>
+                        <div className="d-flex gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-primary fw-semibold"
+                            onClick={() => setActiveTab('reassign')}
+                          >
+                            <i className="bi bi-person-check-fill me-1"></i>
+                            Assign Partner Manually
+                          </button>
+                          {canRefund && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger fw-semibold"
+                              onClick={() => setShowRefundConfirm(true)}
+                            >
+                              <i className="bi bi-arrow-counterclockwise me-1"></i>
+                              Refund Payment
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                {showRefundConfirm && canRefund && (
+                  <div className="col-12">
+                    <div className="card border-danger bg-danger-subtle">
+                      <div className="card-body">
+                        <h6 className="fw-bold text-danger mb-2">
+                          <i className="bi bi-arrow-counterclockwise me-2"></i>
+                          Confirm Refund of {formatCurrency(currentBooking.total)}
+                        </h6>
+                        <p className="small text-dark mb-2">
+                          This will initiate a refund of{' '}
+                          <strong>{formatCurrency(currentBooking.total)}</strong> to the customer
+                          and mark this booking as <strong>Cancelled</strong>.
+                        </p>
+                        <div className="mb-3">
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Enter refund reason (e.g., No partner available in area)"
+                            value={refundReason}
+                            onChange={(e) => setRefundReason(e.target.value)}
+                            disabled={refunding}
+                          />
+                        </div>
+                        <div className="d-flex justify-content-end gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-secondary"
+                            onClick={() => setShowRefundConfirm(false)}
+                            disabled={refunding}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger fw-semibold"
+                            onClick={handleRefundPayment}
+                            disabled={refunding}
+                          >
+                            {refunding ? (
+                              <>
+                                <span className="spinner-border spinner-border-sm me-1"></span>
+                                Processing Refund...
+                              </>
+                            ) : (
+                              <>
+                                <i className="bi bi-check2-circle me-1"></i>
+                                Confirm &amp; Refund {formatCurrency(currentBooking.total)}
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Booking & Partner Summary */}
                 <div className="col-md-6">
                   <h6 className="fw-bold mb-2 text-primary">
@@ -1017,17 +1258,283 @@ const BookingModal = ({
                 )}
               </div>
             )}
+
+            {/* ==================== TAB 4: STATUS & ACTIVITY LOGS ==================== */}
+            {activeTab === 'logs' && (
+              <div className="d-flex flex-column gap-4">
+                <div className="d-flex flex-wrap justify-content-between align-items-center bg-light p-3 rounded border">
+                  <div>
+                    <h6 className="fw-bold mb-1 text-primary">
+                      <i className="bi bi-activity me-2"></i>
+                      Real-Time Order, Broadcast &amp; Notification Logs
+                    </h6>
+                    <div className="text-muted small">
+                      Complete audit trail of order creation, payment verification, partner broadcast,
+                      lead acceptance, and push notifications.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary fw-semibold"
+                    onClick={() => fetchBookingDetail(currentBooking.id)}
+                    disabled={detailLoading}
+                  >
+                    <i className="bi bi-arrow-clockwise me-1"></i>
+                    Refresh Logs
+                  </button>
+                </div>
+
+                {/* 1. Booking Status & Lifecycle Timeline (booking_logs) */}
+                <div>
+                  <h6 className="fw-bold mb-2 text-primary">
+                    <i className="bi bi-clock-history me-2"></i>
+                    1. Order &amp; Status Lifecycle Timeline ({statusLogs.length})
+                  </h6>
+                  {statusLogs.length === 0 ? (
+                    <div className="alert alert-light border text-muted small mb-0">
+                      No status lifecycle logs recorded for this booking yet.
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-sm table-bordered align-middle mb-0">
+                        <thead className="table-light">
+                          <tr>
+                            <th style={{ width: '175px' }}>Timestamp</th>
+                            <th style={{ width: '280px' }}>Event / Action</th>
+                            <th style={{ width: '180px' }}>Triggered By</th>
+                            <th>Details / Metadata</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {statusLogs.map((log) => {
+                            const meta =
+                              log.metaData && typeof log.metaData === 'object'
+                                ? log.metaData
+                                : null;
+                            return (
+                              <tr key={log.id}>
+                                <td className="small text-nowrap">
+                                  {formatDateTime(log.createdAt)}
+                                </td>
+                                <td>{getLogActionBadge(log.action)}</td>
+                                <td className="small">
+                                  {log.actionByName ? (
+                                    <div>
+                                      <span className="fw-semibold">{log.actionByName}</span>
+                                      {log.actionByRole && (
+                                        <span className="badge bg-light text-dark border ms-1 text-capitalize">
+                                          {log.actionByRole}
+                                        </span>
+                                      )}
+                                      {log.actionByPhone && (
+                                        <div className="text-muted">{log.actionByPhone}</div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-muted">System / Gateway</span>
+                                  )}
+                                </td>
+                                <td className="small">
+                                  {meta ? (
+                                    <div className="d-flex flex-wrap gap-2">
+                                      {Object.entries(meta).map(([k, v]) => (
+                                        <span
+                                          key={k}
+                                          className="badge bg-light text-dark border fw-normal"
+                                        >
+                                          <strong className="me-1">{k}:</strong>
+                                          {Array.isArray(v)
+                                            ? v.join(', ') || 'none'
+                                            : typeof v === 'object' && v !== null
+                                              ? JSON.stringify(v)
+                                              : String(v ?? '-')}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span className="text-muted">-</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* 2. Partner Broadcast & Bucket Status (leadHistory + distributionLogs) */}
+                <div>
+                  <h6 className="fw-bold mb-2 text-primary">
+                    <i className="bi bi-broadcast me-2"></i>
+                    2. Partner Broadcast &amp; Lead Bucket Status (
+                    {Array.isArray(currentBooking.leadHistory)
+                      ? currentBooking.leadHistory.length
+                      : 0}
+                    )
+                  </h6>
+                  {!Array.isArray(currentBooking.leadHistory) ||
+                  currentBooking.leadHistory.length === 0 ? (
+                    <div className="alert alert-light border text-muted small mb-0">
+                      No partner leads have been broadcasted or assigned for this order yet.
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-sm table-bordered align-middle mb-0">
+                        <thead className="table-light">
+                          <tr>
+                            <th>Round</th>
+                            <th>Partner</th>
+                            <th>Phone</th>
+                            <th>Current Bucket Status</th>
+                            <th>Notification Sent</th>
+                            <th>Broadcasted / Assigned At</th>
+                            <th>Ended At</th>
+                            <th>Notes / Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {currentBooking.leadHistory.map((row) => (
+                            <tr key={row.id}>
+                              <td className="fw-semibold">#{row.dispatchRound}</td>
+                              <td className="fw-semibold">
+                                {row.partnerName || `Partner #${row.partnerId}`}
+                              </td>
+                              <td>{row.partnerPhone || 'N/A'}</td>
+                              <td>{getLeadStatusBadge(row.status)}</td>
+                              <td>
+                                {row.notificationSent ? (
+                                  <span className="badge bg-success-subtle text-success border border-success">
+                                    <i className="bi bi-bell-fill me-1"></i>Sent
+                                  </span>
+                                ) : (
+                                  <span className="badge bg-secondary-subtle text-secondary">
+                                    No
+                                  </span>
+                                )}
+                              </td>
+                              <td className="small">{formatDateTime(row.assignedAt)}</td>
+                              <td className="small">{formatDateTime(row.endedAt)}</td>
+                              <td className="small text-muted">
+                                {row.reassignmentReason || '-'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Real-Time Push Notification Delivery Logs (notifications) */}
+                <div>
+                  <h6 className="fw-bold mb-2 text-primary">
+                    <i className="bi bi-bell me-2"></i>
+                    3. Push Notification Delivery Logs ({notificationLogs.length})
+                  </h6>
+                  {notificationLogs.length === 0 ? (
+                    <div className="alert alert-light border text-muted small mb-0">
+                      No push notifications recorded for this booking yet.
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-sm table-bordered align-middle mb-0">
+                        <thead className="table-light">
+                          <tr>
+                            <th style={{ width: '170px' }}>Sent At</th>
+                            <th>Recipient</th>
+                            <th>Role / Category</th>
+                            <th>Notification Type</th>
+                            <th>Message</th>
+                            <th>FCM Delivery</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {notificationLogs.map((n) => (
+                            <tr key={n.id}>
+                              <td className="small text-nowrap">{formatDateTime(n.createdAt)}</td>
+                              <td>
+                                <div className="fw-semibold">
+                                  {n.userName || `User #${n.userId}`}
+                                </div>
+                                <div className="text-muted small">{n.userPhone || ''}</div>
+                              </td>
+                              <td className="small">
+                                <span className="badge bg-light text-dark border text-capitalize">
+                                  {n.userRole || 'user'}
+                                </span>
+                                {n.partnerCategory && (
+                                  <span className="badge bg-primary-subtle text-primary border border-primary ms-1">
+                                    {n.partnerCategory}
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <code className="small">{n.type}</code>
+                              </td>
+                              <td className="small">
+                                <div className="fw-semibold">{n.title}</div>
+                                <div className="text-muted">{n.body}</div>
+                              </td>
+                              <td>
+                                {n.deliveryStatus === 'sent' ? (
+                                  <span className="badge bg-success-subtle text-success border border-success">
+                                    <i className="bi bi-check2-all me-1"></i>
+                                    Delivered (FCM:{' '}
+                                    {n.providerResponse?.successCount ?? 1})
+                                  </span>
+                                ) : n.deliveryStatus === 'failed' ? (
+                                  <span
+                                    className="badge bg-danger-subtle text-danger border border-danger"
+                                    title={n.failureReason || ''}
+                                  >
+                                    <i className="bi bi-exclamation-circle me-1"></i>
+                                    Failed ({n.failureReason || 'No active token'})
+                                  </span>
+                                ) : (
+                                  <span className="badge bg-secondary-subtle text-secondary border">
+                                    {n.deliveryStatus || 'Stored'}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="modal-footer border-top d-flex justify-content-between">
             <div>
-              {currentBooking?.customerPayment === 'received' && (
+              {currentBooking?.latestPaymentStatus === 'refund' ? (
+                <span className="badge bg-warning-subtle text-dark border border-warning px-3 py-2">
+                  <i className="bi bi-arrow-counterclockwise me-1"></i>Payment Refunded
+                </span>
+              ) : currentBooking?.customerPayment === 'received' ? (
                 <span className="badge bg-success-subtle text-success border border-success px-3 py-2">
                   <i className="bi bi-check-circle-fill me-1"></i>Payment Received
                 </span>
-              )}
+              ) : null}
             </div>
             <div className="d-flex gap-2">
+              {canRefund && !showRefundConfirm && (
+                <button
+                  type="button"
+                  className="btn btn-outline-danger fw-semibold"
+                  onClick={() => {
+                    setActiveTab('details');
+                    setShowRefundConfirm(true);
+                  }}
+                >
+                  <i className="bi bi-arrow-counterclockwise me-2"></i>
+                  Refund ({formatCurrency(currentBooking.total)})
+                </button>
+              )}
               {canPay && (
                 <button
                   type="button"
@@ -1035,7 +1542,9 @@ const BookingModal = ({
                   onClick={handleProceedToPayment}
                 >
                   <i className="bi bi-credit-card me-2"></i>
-                  Make Payment ({formatCurrency(currentBooking.total)})
+                  {currentBooking.latestPaymentStatus === 'failed'
+                    ? `Retry Payment (${formatCurrency(currentBooking.total)})`
+                    : `Make Payment (${formatCurrency(currentBooking.total)})`}
                 </button>
               )}
               <button type="button" className="btn btn-secondary" onClick={handleClose}>

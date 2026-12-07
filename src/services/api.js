@@ -1218,6 +1218,16 @@ export const paymentAPI = {
     }
   },
 
+  refund: async (bookingId, reason = 'Refunded by admin') => {
+    try {
+      const response = await api.post(`/payments/refund/${bookingId}`, { reason });
+      return response.data;
+    } catch (error) {
+      console.error('Refund Payment Error:', error);
+      throw error;
+    }
+  },
+
   getCashfreeSettings: async () => {
     try {
       const response = await api.get('/settings/cashfree');
