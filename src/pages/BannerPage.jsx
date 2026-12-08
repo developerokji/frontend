@@ -5,8 +5,10 @@ import PaginationDropdown from '../components/common/PaginationDropdown';
 import { CustomButton } from '../components/common/CustomButton';
 import { useBanners } from '../hooks/useApi';
 import { bannersAPI } from '../services/api';
+import { usePermissions } from '../utils/auth';
 
 const BannerPage = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedBanner, setSelectedBanner] = useState(null);
@@ -162,9 +164,16 @@ const BannerPage = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Banner
-          </CustomButton>
+          {can('banner.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Banner
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -301,32 +310,42 @@ const BannerPage = () => {
 
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <div className="form-check form-switch mb-0 d-flex align-items-center">
-                                <input
-                                  className="form-check-input m-0"
-                                  type="checkbox"
-                                  checked={isActive}
-                                  onChange={() => handleToggleStatus(record.id, record.status)}
-                                  style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
-                                  title={isActive ? 'Active (Click to disable)' : 'Inactive (Click to enable)'}
+                              {can('banner.edit') && (
+                                <>
+                                  <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                    <input
+                                      className="form-check-input m-0"
+                                      type="checkbox"
+                                      checked={isActive}
+                                      onChange={() => handleToggleStatus(record.id, record.status)}
+                                      style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                      title={
+                                        isActive
+                                          ? 'Active (Click to disable)'
+                                          : 'Inactive (Click to enable)'
+                                      }
+                                    />
+                                  </div>
+                                  <CustomButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon="bi-pencil"
+                                    onClick={() => handleEditBanner(record.id)}
+                                    tooltip="Edit Banner"
+                                    disabled={isDeleting}
+                                  />
+                                </>
+                              )}
+                              {can('banner.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeleteBanner(record.id)}
+                                  tooltip="Delete Banner"
                                 />
-                              </div>
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditBanner(record.id)}
-                                tooltip="Edit Banner"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeleteBanner(record.id)}
-                                tooltip="Delete Banner"
-                              />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -378,31 +397,37 @@ const BannerPage = () => {
                             </div>
                           </div>
                           <div className="d-inline-flex align-items-center gap-2 flex-shrink-0">
-                            <div className="form-check form-switch mb-0 d-flex align-items-center">
-                              <input
-                                className="form-check-input m-0"
-                                type="checkbox"
-                                checked={isActive}
-                                onChange={() => handleToggleStatus(record.id, record.status)}
-                                style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                            {can('banner.edit') && (
+                              <>
+                                <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                  <input
+                                    className="form-check-input m-0"
+                                    type="checkbox"
+                                    checked={isActive}
+                                    onChange={() => handleToggleStatus(record.id, record.status)}
+                                    style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                  />
+                                </div>
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditBanner(record.id)}
+                                  tooltip="Edit Banner"
+                                  disabled={isDeleting}
+                                />
+                              </>
+                            )}
+                            {can('banner.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeleteBanner(record.id)}
+                                tooltip="Delete Banner"
                               />
-                            </div>
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditBanner(record.id)}
-                              tooltip="Edit Banner"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeleteBanner(record.id)}
-                              tooltip="Delete Banner"
-                            />
+                            )}
                           </div>
                         </div>
                       </div>

@@ -1,12 +1,19 @@
 import * as yup from 'yup';
 
+export const isProdEnvironment = () => {
+  if (typeof window !== 'undefined' && window.location?.hostname) {
+    return window.location.hostname === 'admin.okjii.com';
+  }
+  return import.meta.env?.MODE === 'production';
+};
+
 // Common validation patterns
-const patterns = {
+export const patterns = {
   email: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-  password: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
+  password: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/,
   phone: /^[0-9]{10}$/,
   alphanumeric: /^[A-Za-z0-9\s]+$/,
-  pincode: /^[0-9]+$/
+  pincode: /^[0-9]+$/,
 };
 
 // Stories validation schema
@@ -74,16 +81,18 @@ export const bannerValidationSchema = yup.object().shape({
     .notOneOf(['', 'null', 'undefined'], 'Please select a status')
 });
 
-// Login validation schema
+// Login validation schema (no password policy on dev; policy enforced on prod)
 export const loginValidationSchema = yup.object().shape({
   email: yup
     .string()
     .required('Email is required')
     .matches(patterns.email, 'Please enter a valid email address'),
-  password: yup
-    .string()
-    .required('Password is required')
-    .min(6, 'Password must be at least 6 characters')
+  password: isProdEnvironment()
+    ? yup
+        .string()
+        .required('Password is required')
+        .min(8, 'Password must be at least 8 characters')
+    : yup.string().required('Password is required'),
 });
 
 // User validation schema

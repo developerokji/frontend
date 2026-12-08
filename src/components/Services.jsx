@@ -5,9 +5,11 @@ import PaginationDropdown from './common/PaginationDropdown';
 import { servicesAPI } from '../services/api';
 import { useDebounce } from '../hooks/useApi';
 import { CustomButton } from './common/CustomButton';
+import { usePermissions } from '../utils/auth';
 import './common/ServiceStyles.css';
 
 const Services = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
@@ -178,9 +180,16 @@ const Services = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Service
-          </CustomButton>
+          {can('services.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Service
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -336,32 +345,42 @@ const Services = () => {
                           {/* Actions */}
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <div className="form-check form-switch mb-0 d-flex align-items-center">
-                                <input
-                                  className="form-check-input m-0"
-                                  type="checkbox"
-                                  checked={isActive}
-                                  onChange={() => handleToggleStatus(record.id, record.status)}
-                                  style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
-                                  title={isActive ? 'Active (Click to disable)' : 'Inactive (Click to enable)'}
+                              {can('services.edit') && (
+                                <>
+                                  <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                    <input
+                                      className="form-check-input m-0"
+                                      type="checkbox"
+                                      checked={isActive}
+                                      onChange={() => handleToggleStatus(record.id, record.status)}
+                                      style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                      title={
+                                        isActive
+                                          ? 'Active (Click to disable)'
+                                          : 'Inactive (Click to enable)'
+                                      }
+                                    />
+                                  </div>
+                                  <CustomButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon="bi-pencil"
+                                    onClick={() => handleEditService(record)}
+                                    tooltip="Edit Service"
+                                    disabled={isDeleting}
+                                  />
+                                </>
+                              )}
+                              {can('services.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeleteService(record)}
+                                  tooltip="Delete Service"
                                 />
-                              </div>
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditService(record)}
-                                tooltip="Edit Service"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeleteService(record)}
-                                tooltip="Delete Service"
-                              />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -406,31 +425,37 @@ const Services = () => {
                             </div>
                           </div>
                           <div className="d-inline-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                            <div className="form-check form-switch mb-0 d-flex align-items-center">
-                              <input
-                                className="form-check-input m-0"
-                                type="checkbox"
-                                checked={isActive}
-                                onChange={() => handleToggleStatus(record.id, record.status)}
-                                style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                            {can('services.edit') && (
+                              <>
+                                <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                  <input
+                                    className="form-check-input m-0"
+                                    type="checkbox"
+                                    checked={isActive}
+                                    onChange={() => handleToggleStatus(record.id, record.status)}
+                                    style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                  />
+                                </div>
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditService(record)}
+                                  tooltip="Edit Service"
+                                  disabled={isDeleting}
+                                />
+                              </>
+                            )}
+                            {can('services.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeleteService(record)}
+                                tooltip="Delete Service"
                               />
-                            </div>
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditService(record)}
-                              tooltip="Edit Service"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeleteService(record)}
-                              tooltip="Delete Service"
-                            />
+                            )}
                           </div>
                         </div>
                       </div>

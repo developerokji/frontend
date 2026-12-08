@@ -1,11 +1,15 @@
 import React from 'react';
 import LogoutButton from './common/LogoutButton';
-import { getCurrentUser } from '../utils/auth';
+import { usePermissions } from '../utils/auth';
 
 const Navbar = ({ onToggleSidebar, sidebarOpen = false, sidebarId = 'app-sidebar' }) => {
-  const currentUser = getCurrentUser();
+  const { user: currentUser, isSuperAdmin } = usePermissions();
   const displayName = currentUser?.name || currentUser?.email || 'User';
-  const roleLabel = currentUser?.role ? currentUser.role.toUpperCase() : null;
+  const roleLabel = isSuperAdmin
+    ? 'SUPER ADMIN'
+    : currentUser?.role
+      ? currentUser.role.replace('_', ' ').toUpperCase()
+      : null;
 
   return (
     <nav className="app-navbar navbar navbar-light bg-white border-bottom flex-shrink-0">
@@ -30,11 +34,14 @@ const Navbar = ({ onToggleSidebar, sidebarOpen = false, sidebarId = 'app-sidebar
             {roleLabel && (
               <span
                 className={`badge rounded-pill ${
-                  currentUser?.role === 'admin'
-                    ? 'bg-primary-subtle text-primary border border-primary-subtle'
-                    : 'bg-secondary-subtle text-secondary'
+                  isSuperAdmin
+                    ? 'bg-danger-subtle text-danger border border-danger-subtle fw-bold'
+                    : currentUser?.role === 'admin'
+                      ? 'bg-primary-subtle text-primary border border-primary-subtle'
+                      : 'bg-secondary-subtle text-secondary'
                 }`}
               >
+                {isSuperAdmin && <i className="bi bi-shield-lock-fill me-1"></i>}
                 {roleLabel}
               </span>
             )}

@@ -4,8 +4,10 @@ import PaginationDropdown from './common/PaginationDropdown';
 import { clientsAPI } from '../services/api';
 import { useDebounce } from '../hooks/useApi';
 import { CustomButton } from './common/CustomButton';
+import { usePermissions } from '../utils/auth';
 
 const Clients = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedClient, setSelectedClient] = useState(null);
@@ -164,9 +166,16 @@ const Clients = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Client
-          </CustomButton>
+          {can('clients.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Client
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -328,36 +337,44 @@ const Clients = () => {
                           {/* Actions */}
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <div className="form-check form-switch mb-0 d-flex align-items-center">
-                                <input
-                                  className="form-check-input m-0"
-                                  type="checkbox"
-                                  checked={isActive}
-                                  onChange={() => handleToggleStatus(record.id, record.accountStatus)}
-                                  style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
-                                  title={
-                                    isActive
-                                      ? 'Active (Click to set inactive)'
-                                      : 'Inactive (Click to set active)'
-                                  }
+                              {can('clients.edit') && (
+                                <>
+                                  <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                    <input
+                                      className="form-check-input m-0"
+                                      type="checkbox"
+                                      checked={isActive}
+                                      onChange={() =>
+                                        handleToggleStatus(record.id, record.accountStatus)
+                                      }
+                                      style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                      title={
+                                        isActive
+                                          ? 'Active (Click to set inactive)'
+                                          : 'Inactive (Click to set active)'
+                                      }
+                                    />
+                                  </div>
+                                  <CustomButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon="bi-pencil"
+                                    onClick={() => handleEditClient(record)}
+                                    tooltip="Edit Client"
+                                    disabled={isDeleting}
+                                  />
+                                </>
+                              )}
+                              {can('clients.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeleteClient(record)}
+                                  tooltip="Delete Client"
                                 />
-                              </div>
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditClient(record)}
-                                tooltip="Edit Client"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeleteClient(record)}
-                                tooltip="Delete Client"
-                              />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -400,31 +417,39 @@ const Clients = () => {
                         <div className="d-flex justify-content-between align-items-center border-top pt-2 mt-2">
                           <span className="small text-muted">ID: #{record.id}</span>
                           <div className="d-inline-flex align-items-center gap-2">
-                            <div className="form-check form-switch mb-0 d-flex align-items-center">
-                              <input
-                                className="form-check-input m-0"
-                                type="checkbox"
-                                checked={isActive}
-                                onChange={() => handleToggleStatus(record.id, record.accountStatus)}
-                                style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                            {can('clients.edit') && (
+                              <>
+                                <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                  <input
+                                    className="form-check-input m-0"
+                                    type="checkbox"
+                                    checked={isActive}
+                                    onChange={() =>
+                                      handleToggleStatus(record.id, record.accountStatus)
+                                    }
+                                    style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                  />
+                                </div>
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditClient(record)}
+                                  tooltip="Edit Client"
+                                  disabled={isDeleting}
+                                />
+                              </>
+                            )}
+                            {can('clients.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeleteClient(record)}
+                                tooltip="Delete Client"
                               />
-                            </div>
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditClient(record)}
-                              tooltip="Edit Client"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeleteClient(record)}
-                              tooltip="Delete Client"
-                            />
+                            )}
                           </div>
                         </div>
                       </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { settingsAPI } from '../services/api';
-import { isAdminUser } from '../utils/auth';
+import { usePermissions } from '../utils/auth';
 
 const DEFAULT_ENUMS = {
   server: ['dev', 'pro'],
@@ -76,7 +76,9 @@ const TABS = [
 
 const SettingsPage = () => {
   const navigate = useNavigate();
-  const isAdmin = isAdminUser();
+  const { isAdmin, can } = usePermissions();
+  const canViewSettings = isAdmin && can('settings.view');
+  const canEditSettings = isAdmin && can('settings.edit');
   const [activeTab, setActiveTab] = useState('cashfree');
   const [formData, setFormData] = useState({});
   const [dbEnums, setDbEnums] = useState(DEFAULT_ENUMS);
@@ -94,7 +96,7 @@ const SettingsPage = () => {
   const currentTabConfig = TABS.find((t) => t.id === activeTab) || TABS[0];
 
   const loadAllSettings = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!canViewSettings) return;
     setLoading(true);
     setError(null);
     try {
@@ -135,7 +137,7 @@ const SettingsPage = () => {
     loadAllSettings();
   }, [loadAllSettings]);
 
-  if (!isAdmin) {
+  if (!canViewSettings) {
     return (
       <div className="container-fluid p-4">
         <div
@@ -280,28 +282,30 @@ const SettingsPage = () => {
                 {isCashfreeProd ? 'PRODUCTION (pro)' : 'UAT / SANDBOX (dev)'}
               </span>
             </div>
-            <div className="btn-group btn-group-sm" role="group" aria-label="Cashfree Mode Switch">
-              <button
-                type="button"
-                className={`btn ${
-                  !isCashfreeProd ? 'btn-warning fw-semibold' : 'btn-outline-secondary'
-                }`}
-                disabled={saving}
-                onClick={() => handleQuickSwitchCashfreeServer('dev')}
-              >
-                <i className="bi bi-bug me-1"></i>Switch to dev (UAT)
-              </button>
-              <button
-                type="button"
-                className={`btn ${
-                  isCashfreeProd ? 'btn-danger fw-semibold' : 'btn-outline-secondary'
-                }`}
-                disabled={saving}
-                onClick={() => handleQuickSwitchCashfreeServer('pro')}
-              >
-                <i className="bi bi-shield-check me-1"></i>Switch to pro (Live)
-              </button>
-            </div>
+            {canEditSettings && (
+              <div className="btn-group btn-group-sm" role="group" aria-label="Cashfree Mode Switch">
+                <button
+                  type="button"
+                  className={`btn ${
+                    !isCashfreeProd ? 'btn-warning fw-semibold' : 'btn-outline-secondary'
+                  }`}
+                  disabled={saving}
+                  onClick={() => handleQuickSwitchCashfreeServer('dev')}
+                >
+                  <i className="bi bi-bug me-1"></i>Switch to dev (UAT)
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${
+                    isCashfreeProd ? 'btn-danger fw-semibold' : 'btn-outline-secondary'
+                  }`}
+                  disabled={saving}
+                  onClick={() => handleQuickSwitchCashfreeServer('pro')}
+                >
+                  <i className="bi bi-shield-check me-1"></i>Switch to pro (Live)
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -948,29 +952,31 @@ const SettingsPage = () => {
                 <form onSubmit={handleSave}>
                   {renderActiveTabContent()}
 
-                  <div className="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary"
-                      onClick={loadAllSettings}
-                      disabled={saving}
-                    >
-                      Reset to DB Values
-                    </button>
-                    <button type="submit" className="btn btn-primary px-4" disabled={saving}>
-                      {saving ? (
-                        <>
-                          <span className="spinner-border spinner-border-sm me-2"></span>
-                          Saving...
-                        </>
-                      ) : (
-                        <>
-                          <i className="bi bi-check2-circle me-1"></i>
-                          Save Changes
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  {canEditSettings && (
+                    <div className="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={loadAllSettings}
+                        disabled={saving}
+                      >
+                        Reset to DB Values
+                      </button>
+                      <button type="submit" className="btn btn-primary px-4" disabled={saving}>
+                        {saving ? (
+                          <>
+                            <span className="spinner-border spinner-border-sm me-2"></span>
+                            Saving...
+                          </>
+                        ) : (
+                          <>
+                            <i className="bi bi-check2-circle me-1"></i>
+                            Save Changes
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </form>
               )}
             </div>

@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { loginValidationSchema } from '../utils/validation';
+import { loginValidationSchema, isProdEnvironment } from '../utils/validation';
 import { CustomButton } from '../components/common/CustomButton';
 import CustomInput from '../components/common/CustomInput';
 import { authAPI } from '../services/api';
+import { getFirstAccessibleRoute, syncMyPermissions } from '../utils/auth';
 
 const LoginPage = () => {
   const [loading, setLoading] = useState(false);
@@ -41,18 +42,30 @@ const LoginPage = () => {
       if (response.success) {
         // Set auth token
         localStorage.setItem('authToken', response.data.token);
-        
+
         // Save user data
         localStorage.setItem('userData', JSON.stringify(response.data.user));
-        
+
+        const initialPerms =
+          response.data.user?.role === 'super_admin'
+            ? ['*']
+            : Array.isArray(response.data.user?.permissions)
+              ? response.data.user.permissions
+              : [];
+        localStorage.setItem('userPermissions', JSON.stringify(initialPerms));
+
         // Save user preferences
-        localStorage.setItem('userPreferences', JSON.stringify({
-          email: response.data.user.email,
-          name: response.data.user.name,
-          role: response.data.user.role || data.role
-        }));
-        
-        navigate('/dashboard');
+        localStorage.setItem(
+          'userPreferences',
+          JSON.stringify({
+            email: response.data.user.email,
+            name: response.data.user.name,
+            role: response.data.user.role || data.role,
+          })
+        );
+
+        await syncMyPermissions();
+        navigate(getFirstAccessibleRoute());
       } else {
         setError(response.message || 'Login failed. Please try again.');
       }
@@ -107,7 +120,11 @@ const LoginPage = () => {
                 error={errors.password?.message}
                 autoComplete="current-password"
                 icon="bi-lock"
-                helperText="Your password must be 8-20 characters long"
+                helperText={
+                  isProdEnvironment()
+                    ? 'Your password must be 8-20 characters long'
+                    : 'Enter your account password'
+                }
                 required
               />
 

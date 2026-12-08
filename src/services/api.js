@@ -1277,3 +1277,42 @@ export const settingsAPI = {
     return response.data;
   },
 };
+
+// RBAC & Admin Permissions API
+export const rbacAPI = {
+  getMyPermissions: async () => {
+    const response = await api.get('/admin/rbac/my-permissions');
+    return response.data?.data || response.data;
+  },
+
+  getPermissionsCatalog: async () => {
+    const response = await api.get('/admin/rbac/permissions');
+    return response.data?.data || response.data;
+  },
+
+  getAdmins: async () => {
+    const response = await api.get('/admin/rbac/admins');
+    return response.data?.data || response.data;
+  },
+
+  createAdmin: async (payload) => {
+    const response = await api.post('/admin/rbac/admins', payload);
+    return response.data?.data || response.data;
+  },
+
+  updateAdmin: async (userId, payload) => {
+    const response = await api.patch(`/admin/rbac/admins/${userId}`, payload);
+    return response.data?.data || response.data;
+  },
+
+  updateAdminPermissions: async (userId, permissions) => {
+    const response = await api.put(`/admin/rbac/admins/${userId}/permissions`, { permissions });
+    return response.data?.data || response.data;
+  },
+
+  deleteAdmin: async (userId) => {
+    const response = await api.delete(`/admin/rbac/admins/${userId}`);
+    return response.data?.data || response.data;
+  },
+};
+

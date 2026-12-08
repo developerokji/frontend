@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { bookingsAPI, paymentAPI } from '../../services/api';
+import { usePermissions } from '../../utils/auth';
 
 const WORK_STATUS_OPTIONS = [
   { value: 'pending', label: 'Pending' },
@@ -30,6 +31,7 @@ const BookingModal = ({
   onBookingUpdated,
 }) => {
   const navigate = useNavigate();
+  const { can } = usePermissions();
 
   const [activeTab, setActiveTab] = useState(initialTab || 'details');
   const [detailData, setDetailData] = useState(bookingData || null);
@@ -204,12 +206,14 @@ const BookingModal = ({
   };
 
   const canPay =
+    can('leads.pay') &&
     currentBooking &&
     currentBooking.customerPayment !== 'received' &&
     currentBooking.workStatus !== 'cancel' &&
     currentBooking.latestPaymentStatus !== 'refund';
 
   const canRefund =
+    can('leads.refund') &&
     currentBooking &&
     currentBooking.customerPayment === 'received' &&
     currentBooking.latestPaymentStatus !== 'refund' &&
@@ -477,55 +481,61 @@ const BookingModal = ({
                   Lead Details
                 </button>
               </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'status' ? 'active text-primary' : 'text-muted'}`}
-                  onClick={() => {
-                    setActiveTab('status');
-                    setFeedback({ type: '', message: '' });
-                  }}
-                >
-                  <i className="bi bi-pencil-square me-1"></i>
-                  Change Status
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'reassign' ? 'active text-primary' : 'text-muted'}`}
-                  onClick={() => {
-                    setActiveTab('reassign');
-                    setFeedback({ type: '', message: '' });
-                    fetchEligiblePartners(currentBooking.id);
-                  }}
-                >
-                  <i className="bi bi-person-lines-fill me-1"></i>
-                  Re-assign Partner
-                  <span className="badge bg-primary-subtle text-primary ms-2">
-                    {otherEligiblePartners.length} Eligible
-                  </span>
-                </button>
-              </li>
-              <li className="nav-item">
-                <button
-                  type="button"
-                  className={`nav-link fw-semibold ${activeTab === 'logs' ? 'active text-primary' : 'text-muted'}`}
-                  onClick={() => {
-                    setActiveTab('logs');
-                    setFeedback({ type: '', message: '' });
-                    fetchBookingDetail(currentBooking.id);
-                  }}
-                >
-                  <i className="bi bi-journal-text me-1"></i>
-                  Status Logs
-                  {totalLogCount > 0 && (
-                    <span className="badge bg-secondary-subtle text-dark ms-2">
-                      {totalLogCount}
+              {can('leads.status') && (
+                <li className="nav-item">
+                  <button
+                    type="button"
+                    className={`nav-link fw-semibold ${activeTab === 'status' ? 'active text-primary' : 'text-muted'}`}
+                    onClick={() => {
+                      setActiveTab('status');
+                      setFeedback({ type: '', message: '' });
+                    }}
+                  >
+                    <i className="bi bi-pencil-square me-1"></i>
+                    Change Status
+                  </button>
+                </li>
+              )}
+              {can('leads.assign') && (
+                <li className="nav-item">
+                  <button
+                    type="button"
+                    className={`nav-link fw-semibold ${activeTab === 'reassign' ? 'active text-primary' : 'text-muted'}`}
+                    onClick={() => {
+                      setActiveTab('reassign');
+                      setFeedback({ type: '', message: '' });
+                      fetchEligiblePartners(currentBooking.id);
+                    }}
+                  >
+                    <i className="bi bi-person-lines-fill me-1"></i>
+                    Re-assign Partner
+                    <span className="badge bg-primary-subtle text-primary ms-2">
+                      {otherEligiblePartners.length} Eligible
                     </span>
-                  )}
-                </button>
-              </li>
+                  </button>
+                </li>
+              )}
+              {can('leads.logs.view') && (
+                <li className="nav-item">
+                  <button
+                    type="button"
+                    className={`nav-link fw-semibold ${activeTab === 'logs' ? 'active text-primary' : 'text-muted'}`}
+                    onClick={() => {
+                      setActiveTab('logs');
+                      setFeedback({ type: '', message: '' });
+                      fetchBookingDetail(currentBooking.id);
+                    }}
+                  >
+                    <i className="bi bi-journal-text me-1"></i>
+                    Status Logs
+                    {totalLogCount > 0 && (
+                      <span className="badge bg-secondary-subtle text-dark ms-2">
+                        {totalLogCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -575,14 +585,16 @@ const BookingModal = ({
                           partner or refund the customer.
                         </div>
                         <div className="d-flex gap-2">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary fw-semibold"
-                            onClick={() => setActiveTab('reassign')}
-                          >
-                            <i className="bi bi-person-check-fill me-1"></i>
-                            Assign Partner Manually
-                          </button>
+                          {can('leads.assign') && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary fw-semibold"
+                              onClick={() => setActiveTab('reassign')}
+                            >
+                              <i className="bi bi-person-check-fill me-1"></i>
+                              Assign Partner Manually
+                            </button>
+                          )}
                           {canRefund && (
                             <button
                               type="button"
@@ -684,7 +696,7 @@ const BookingModal = ({
                     <h6 className="fw-bold mb-0 text-primary">
                       <i className="bi bi-person-badge me-2"></i>Assigned Partner
                     </h6>
-                    {currentBooking.workStatus !== 'close' && (
+                    {currentBooking.workStatus !== 'close' && can('leads.assign') && (
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-primary"
@@ -838,14 +850,16 @@ const BookingModal = ({
                     <h6 className="fw-bold mb-0 text-primary">
                       <i className="bi bi-list-check me-2"></i>Status Summary
                     </h6>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-primary"
-                      onClick={() => setActiveTab('status')}
-                    >
-                      <i className="bi bi-pencil-square me-1"></i>
-                      Change Status
-                    </button>
+                    {can('leads.status') && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary"
+                        onClick={() => setActiveTab('status')}
+                      >
+                        <i className="bi bi-pencil-square me-1"></i>
+                        Change Status
+                      </button>
+                    )}
                   </div>
                   <div className="card bg-light">
                     <div className="card-body">
