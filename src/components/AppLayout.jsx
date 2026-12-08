@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
+import { syncMyPermissions } from '../utils/auth';
 
 const SIDEBAR_ID = 'app-sidebar';
 
@@ -13,6 +14,10 @@ const SIDEBAR_ID = 'app-sidebar';
 const AppLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
+
+  useEffect(() => {
+    syncMyPermissions();
+  }, [pathname]);
 
   // Close the drawer whenever the route changes.
   const [lastPath, setLastPath] = useState(pathname);

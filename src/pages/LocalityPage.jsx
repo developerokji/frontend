@@ -4,8 +4,10 @@ import PaginationDropdown from '../components/common/PaginationDropdown';
 import { CustomButton } from '../components/common/CustomButton';
 import { useLocalities } from '../hooks/useApi';
 import { localitiesAPI } from '../services/api';
+import { usePermissions } from '../utils/auth';
 
 const LocalityPage = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedLocality, setSelectedLocality] = useState(null);
@@ -115,9 +117,16 @@ const LocalityPage = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Locality
-          </CustomButton>
+          {can('locality.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Locality
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -225,22 +234,26 @@ const LocalityPage = () => {
                           </td>
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditLocality(record.id)}
-                                tooltip="Edit Locality"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeleteLocality(record.id)}
-                                tooltip="Delete Locality"
-                              />
+                              {can('locality.edit') && (
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditLocality(record.id)}
+                                  tooltip="Edit Locality"
+                                  disabled={isDeleting}
+                                />
+                              )}
+                              {can('locality.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeleteLocality(record.id)}
+                                  tooltip="Delete Locality"
+                                />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -271,22 +284,26 @@ const LocalityPage = () => {
                             </div>
                           </div>
                           <div className="d-inline-flex align-items-center gap-2">
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditLocality(record.id)}
-                              tooltip="Edit Locality"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeleteLocality(record.id)}
-                              tooltip="Delete Locality"
-                            />
+                            {can('locality.edit') && (
+                              <CustomButton
+                                variant="primary"
+                                size="sm"
+                                icon="bi-pencil"
+                                onClick={() => handleEditLocality(record.id)}
+                                tooltip="Edit Locality"
+                                disabled={isDeleting}
+                              />
+                            )}
+                            {can('locality.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeleteLocality(record.id)}
+                                tooltip="Delete Locality"
+                              />
+                            )}
                           </div>
                         </div>
                       </div>

@@ -5,8 +5,10 @@ import PaginationDropdown from '../components/common/PaginationDropdown';
 import { CustomButton } from '../components/common/CustomButton';
 import { useCategories } from '../hooks/useApi';
 import { categoriesAPI } from '../services/api';
+import { usePermissions } from '../utils/auth';
 
 const AddCategoryPage = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -155,9 +157,16 @@ const AddCategoryPage = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Category
-          </CustomButton>
+          {can('categories.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Category
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -296,32 +305,42 @@ const AddCategoryPage = () => {
 
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <div className="form-check form-switch mb-0 d-flex align-items-center">
-                                <input
-                                  className="form-check-input m-0"
-                                  type="checkbox"
-                                  checked={isActive}
-                                  onChange={() => handleToggleStatus(record.id, record.status)}
-                                  style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
-                                  title={isActive ? 'Active (Click to disable)' : 'Inactive (Click to enable)'}
+                              {can('categories.edit') && (
+                                <>
+                                  <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                    <input
+                                      className="form-check-input m-0"
+                                      type="checkbox"
+                                      checked={isActive}
+                                      onChange={() => handleToggleStatus(record.id, record.status)}
+                                      style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                      title={
+                                        isActive
+                                          ? 'Active (Click to disable)'
+                                          : 'Inactive (Click to enable)'
+                                      }
+                                    />
+                                  </div>
+                                  <CustomButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon="bi-pencil"
+                                    onClick={() => handleEditCategory(record.id)}
+                                    tooltip="Edit Category"
+                                    disabled={isDeleting}
+                                  />
+                                </>
+                              )}
+                              {can('categories.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeleteCategory(record.id)}
+                                  tooltip="Delete Category"
                                 />
-                              </div>
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditCategory(record.id)}
-                                tooltip="Edit Category"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeleteCategory(record.id)}
-                                tooltip="Delete Category"
-                              />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -363,31 +382,37 @@ const AddCategoryPage = () => {
                             </div>
                           </div>
                           <div className="d-inline-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                            <div className="form-check form-switch mb-0 d-flex align-items-center">
-                              <input
-                                className="form-check-input m-0"
-                                type="checkbox"
-                                checked={isActive}
-                                onChange={() => handleToggleStatus(record.id, record.status)}
-                                style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                            {can('categories.edit') && (
+                              <>
+                                <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                  <input
+                                    className="form-check-input m-0"
+                                    type="checkbox"
+                                    checked={isActive}
+                                    onChange={() => handleToggleStatus(record.id, record.status)}
+                                    style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                  />
+                                </div>
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditCategory(record.id)}
+                                  tooltip="Edit Category"
+                                  disabled={isDeleting}
+                                />
+                              </>
+                            )}
+                            {can('categories.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeleteCategory(record.id)}
+                                tooltip="Delete Category"
                               />
-                            </div>
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditCategory(record.id)}
-                              tooltip="Edit Category"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeleteCategory(record.id)}
-                              tooltip="Delete Category"
-                            />
+                            )}
                           </div>
                         </div>
                       </div>

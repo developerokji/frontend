@@ -5,8 +5,10 @@ import PaginationDropdown from './common/PaginationDropdown';
 import { partnersAPI } from '../services/api';
 import { useDebounce } from '../hooks/useApi';
 import { CustomButton } from './common/CustomButton';
+import { usePermissions } from '../utils/auth';
 
 const PartnerList = () => {
+  const { can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [showStepperModal, setShowStepperModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
@@ -168,9 +170,16 @@ const PartnerList = () => {
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
             Refresh
           </button>
-          <CustomButton variant="primary" size="sm" icon="bi-plus-circle" onClick={handleShowModal}>
-            Add Partner
-          </CustomButton>
+          {can('partners.create') && (
+            <CustomButton
+              variant="primary"
+              size="sm"
+              icon="bi-plus-circle"
+              onClick={handleShowModal}
+            >
+              Add Partner
+            </CustomButton>
+          )}
         </div>
       </div>
 
@@ -335,36 +344,44 @@ const PartnerList = () => {
                           {/* Actions */}
                           <td className="text-end">
                             <div className="d-inline-flex align-items-center justify-content-end gap-2 flex-nowrap">
-                              <div className="form-check form-switch mb-0 d-flex align-items-center">
-                                <input
-                                  className="form-check-input m-0"
-                                  type="checkbox"
-                                  checked={isActive}
-                                  onChange={() => handleToggleStatus(record.id, record.accountStatus)}
-                                  style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
-                                  title={
-                                    isActive
-                                      ? 'Active (Click to set inactive)'
-                                      : 'Inactive (Click to set active)'
-                                  }
+                              {can('partners.edit') && (
+                                <>
+                                  <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                    <input
+                                      className="form-check-input m-0"
+                                      type="checkbox"
+                                      checked={isActive}
+                                      onChange={() =>
+                                        handleToggleStatus(record.id, record.accountStatus)
+                                      }
+                                      style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                      title={
+                                        isActive
+                                          ? 'Active (Click to set inactive)'
+                                          : 'Inactive (Click to set active)'
+                                      }
+                                    />
+                                  </div>
+                                  <CustomButton
+                                    variant="primary"
+                                    size="sm"
+                                    icon="bi-pencil"
+                                    onClick={() => handleEditPartner(record)}
+                                    tooltip="Edit Partner"
+                                    disabled={isDeleting}
+                                  />
+                                </>
+                              )}
+                              {can('partners.delete') && (
+                                <CustomButton
+                                  variant="danger"
+                                  size="sm"
+                                  icon="bi-trash"
+                                  loading={isDeleting}
+                                  onClick={() => handleDeletePartner(record)}
+                                  tooltip="Delete Partner"
                                 />
-                              </div>
-                              <CustomButton
-                                variant="primary"
-                                size="sm"
-                                icon="bi-pencil"
-                                onClick={() => handleEditPartner(record)}
-                                tooltip="Edit Partner"
-                                disabled={isDeleting}
-                              />
-                              <CustomButton
-                                variant="danger"
-                                size="sm"
-                                icon="bi-trash"
-                                loading={isDeleting}
-                                onClick={() => handleDeletePartner(record)}
-                                tooltip="Delete Partner"
-                              />
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -409,31 +426,39 @@ const PartnerList = () => {
                             {record.categoryName || 'N/A'}
                           </span>
                           <div className="d-inline-flex align-items-center gap-2">
-                            <div className="form-check form-switch mb-0 d-flex align-items-center">
-                              <input
-                                className="form-check-input m-0"
-                                type="checkbox"
-                                checked={isActive}
-                                onChange={() => handleToggleStatus(record.id, record.accountStatus)}
-                                style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                            {can('partners.edit') && (
+                              <>
+                                <div className="form-check form-switch mb-0 d-flex align-items-center">
+                                  <input
+                                    className="form-check-input m-0"
+                                    type="checkbox"
+                                    checked={isActive}
+                                    onChange={() =>
+                                      handleToggleStatus(record.id, record.accountStatus)
+                                    }
+                                    style={{ cursor: 'pointer', width: '2.25em', height: '1.15em' }}
+                                  />
+                                </div>
+                                <CustomButton
+                                  variant="primary"
+                                  size="sm"
+                                  icon="bi-pencil"
+                                  onClick={() => handleEditPartner(record)}
+                                  tooltip="Edit Partner"
+                                  disabled={isDeleting}
+                                />
+                              </>
+                            )}
+                            {can('partners.delete') && (
+                              <CustomButton
+                                variant="danger"
+                                size="sm"
+                                icon="bi-trash"
+                                loading={isDeleting}
+                                onClick={() => handleDeletePartner(record)}
+                                tooltip="Delete Partner"
                               />
-                            </div>
-                            <CustomButton
-                              variant="primary"
-                              size="sm"
-                              icon="bi-pencil"
-                              onClick={() => handleEditPartner(record)}
-                              tooltip="Edit Partner"
-                              disabled={isDeleting}
-                            />
-                            <CustomButton
-                              variant="danger"
-                              size="sm"
-                              icon="bi-trash"
-                              loading={isDeleting}
-                              onClick={() => handleDeletePartner(record)}
-                              tooltip="Delete Partner"
-                            />
+                            )}
                           </div>
                         </div>
                       </div>

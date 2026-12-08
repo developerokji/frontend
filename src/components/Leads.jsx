@@ -4,11 +4,11 @@ import BookingModal from './common/BookingModal';
 import PaginationDropdown from './common/PaginationDropdown';
 import { bookingsAPI, paymentAPI } from '../services/api';
 import { useDebounce } from '../hooks/useApi';
-import { isAdminUser } from '../utils/auth';
+import { usePermissions } from '../utils/auth';
 
 const Leads = () => {
   const navigate = useNavigate();
-  const isAdmin = isAdminUser();
+  const { isAdmin, can } = usePermissions();
   const [showModal, setShowModal] = useState(false);
   const [modalInitialTab, setModalInitialTab] = useState('details');
   const [selectedBooking, setSelectedBooking] = useState(null);
@@ -207,76 +207,36 @@ const Leads = () => {
   };
 
   const renderActionButtons = (record) => (
-    <div className="d-inline-flex align-items-center gap-1 flex-nowrap">
-      <button
-        type="button"
-        className="btn btn-sm btn-primary px-2 py-1"
-        onClick={() => handleOpenBookingModal(record, 'details')}
-        title="View Lead Details"
-      >
-        <i className="bi bi-eye"></i>
-      </button>
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-secondary px-2 py-1"
-        onClick={() => handleOpenBookingModal(record, 'logs')}
-        title="View Status, Broadcast & Notification Logs"
-      >
-        <i className="bi bi-journal-text"></i>
-      </button>
-      <button
-        type="button"
-        className="btn btn-sm btn-outline-warning px-2 py-1"
-        onClick={() => handleOpenBookingModal(record, 'status')}
-        title="Change Lead Status"
-      >
-        <i className="bi bi-pencil-square"></i>
-      </button>
-      <button
-        type="button"
-        className={`btn btn-sm ${
-          record.customerPayment === 'received' && !record.acceptedPartnerId
-            ? 'btn-info text-white fw-semibold'
-            : 'btn-outline-info'
-        } px-2 py-1`}
-        onClick={() => handleOpenBookingModal(record, 'reassign')}
-        title={
-          record.customerPayment === 'received' && !record.acceptedPartnerId
-            ? 'Paid Order — Assign Partner Manually'
-            : 'Assign / Re-assign Partner'
-        }
-      >
-        <i className="bi bi-person-lines-fill"></i>
-      </button>
-      {isBookingPayable(record) ? (
+    <div className="d-inline-flex align-items-center gap-2 flex-nowrap">
+      {can(['leads.view', 'leads.status', 'leads.assign', 'leads.logs.view', 'leads.refund']) && (
         <button
           type="button"
-          className="btn btn-sm btn-success px-2 py-1 text-nowrap"
-          onClick={() => handlePayBooking(record)}
-          title={`Pay ${formatCurrency(record.total)}`}
+          className="btn btn-sm btn-primary px-2 py-1"
+          onClick={() => handleOpenBookingModal(record, 'details')}
+          title="View Lead Details, Status, Partner Assignment, Logs & Refund"
         >
-          <i className="bi bi-credit-card me-1"></i>
-          {record.latestPaymentStatus === 'failed' ? 'Retry Pay' : 'Pay'}
+          <i className="bi bi-eye"></i>
         </button>
-      ) : record.customerPayment === 'received' ? (
-        <>
-          <span
-            className="badge bg-success-subtle text-success border border-success px-2 py-1 text-nowrap"
-            title="Payment Completed"
+      )}
+      {isBookingPayable(record) ? (
+        can('leads.pay') ? (
+          <button
+            type="button"
+            className="btn btn-sm btn-success px-2 py-1 text-nowrap"
+            onClick={() => handlePayBooking(record)}
+            title={`Pay ${formatCurrency(record.total)}`}
           >
-            <i className="bi bi-check-circle-fill me-1"></i>Paid
-          </span>
-          {isBookingRefundable(record) && (
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-danger px-2 py-1 text-nowrap"
-              onClick={() => handleOpenBookingModal(record, 'details')}
-              title="Refund Payment"
-            >
-              <i className="bi bi-arrow-counterclockwise"></i>
-            </button>
-          )}
-        </>
+            <i className="bi bi-credit-card me-1"></i>
+            {record.latestPaymentStatus === 'failed' ? 'Retry Pay' : 'Pay'}
+          </button>
+        ) : null
+      ) : record.customerPayment === 'received' ? (
+        <span
+          className="badge bg-success-subtle text-success border border-success px-2 py-1 text-nowrap"
+          title="Payment Completed"
+        >
+          <i className="bi bi-check-circle-fill me-1"></i>Paid
+        </span>
       ) : record.latestPaymentStatus === 'refund' ? (
         <span
           className="badge bg-warning-subtle text-dark border border-warning px-2 py-1 text-nowrap"
@@ -295,7 +255,7 @@ const Leads = () => {
         <h4 className="mb-0 fw-bold">Leads</h4>
 
         <div className="d-flex align-items-center gap-2 flex-wrap">
-          {isAdmin && (
+          {isAdmin && can('settings.view') && (
             <button
               type="button"
               className={`btn btn-sm ${
