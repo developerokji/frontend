@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { rbacAPI } from '../services/api';
 import { usePermissions } from '../utils/auth';
+import { isProdEnvironment, patterns } from '../utils/validation';
 
 const METHOD_BADGE_MAP = {
   GET: 'bg-success-subtle text-success border border-success-subtle',
@@ -122,6 +123,21 @@ const UsersPage = () => {
   // ─── Save Admin User (Create / Update) ──────────────────────────────────────
   const handleSaveAdminUser = async (e) => {
     e.preventDefault();
+    const isProd = isProdEnvironment();
+    const pwd = String(userForm.password || '').trim();
+
+    if (!editMode && !pwd) {
+      setError('Password is required.');
+      return;
+    }
+
+    if (isProd && pwd && !patterns.password.test(pwd)) {
+      setError(
+        'Production Password Policy: Password must be at least 8 characters and include uppercase, lowercase, number, and special character.'
+      );
+      return;
+    }
+
     setUserSaving(true);
     setError(null);
     setSuccessMsg(null);
@@ -525,11 +541,21 @@ const UsersPage = () => {
                       type="password"
                       className="form-control"
                       required={!editMode}
-                      minLength={6}
-                      placeholder="Minimum 6 characters"
+                      minLength={isProdEnvironment() ? 8 : 1}
+                      placeholder={
+                        isProdEnvironment()
+                          ? '8+ chars (uppercase, lowercase, number & symbol)'
+                          : 'Enter password (no policy restriction on dev)'
+                      }
                       value={userForm.password}
                       onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
                     />
+                    {isProdEnvironment() && (
+                      <div className="form-text small">
+                        Must be at least 8 characters with uppercase, lowercase, number, and special
+                        character.
+                      </div>
+                    )}
                   </div>
                   <div className="row g-3">
                     <div className="col-6">

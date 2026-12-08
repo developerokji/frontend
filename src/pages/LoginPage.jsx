@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { loginValidationSchema } from '../utils/validation';
+import { loginValidationSchema, isProdEnvironment } from '../utils/validation';
 import { CustomButton } from '../components/common/CustomButton';
 import CustomInput from '../components/common/CustomInput';
 import { authAPI } from '../services/api';
@@ -120,7 +120,11 @@ const LoginPage = () => {
                 error={errors.password?.message}
                 autoComplete="current-password"
                 icon="bi-lock"
-                helperText="Your password must be 8-20 characters long"
+                helperText={
+                  isProdEnvironment()
+                    ? 'Your password must be 8-20 characters long'
+                    : 'Enter your account password'
+                }
                 required
               />
 
