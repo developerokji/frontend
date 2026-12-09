@@ -25,6 +25,12 @@ const menuItems = [
   },
   { icon: 'bi-box', text: 'Package', path: '/package', permission: 'packages.view' },
   { icon: 'bi-telephone', text: 'Lead', path: '/lead', permission: 'leads.view' },
+  {
+    icon: 'bi-android2',
+    text: 'APK Builds',
+    path: '/apk-builds',
+    permission: ['apk.view', 'apk.upload'],
+  },
   { icon: 'bi-sliders', text: 'Settings', path: '/settings', permission: 'settings.view' },
   {
     icon: 'bi-shield-lock',

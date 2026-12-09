@@ -5,6 +5,7 @@ import 'bootstrap-icons/font/bootstrap-icons.css';
 import './App.css';
 
 import AuthGuard from './components/common/AuthGuard';
+import { getFirstAccessibleRoute } from './utils/auth';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import StoriesPage from './pages/StoriesPage';
@@ -12,6 +13,7 @@ import LocalityPage from './pages/LocalityPage';
 import BannerPage from './pages/BannerPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import ApkBuildsPage from './pages/ApkBuildsPage';
 import AppLayout from './components/AppLayout';
 import AddCategoryPage from './pages/AddCategoryPage';
 import AddSubCategoryPage from './pages/AddSubCategoryPage';
@@ -46,6 +48,7 @@ const ROUTE_TITLES = {
   '/services': 'Services | OKJi',
   '/package': 'Package | OKJi',
   '/lead': 'Lead | OKJi',
+  '/apk-builds': 'APK Builds | OKJi',
   '/users': 'Users | OKJi',
   '/settings': 'Settings | OKJi',
   '/payment-success': 'Payment Status | OKJi',
@@ -79,7 +82,7 @@ function App() {
             <AuthGuard>
               <AppLayout>
                     <Routes>
-                      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                      <Route path="/" element={<Navigate to={getFirstAccessibleRoute()} replace />} />
                       <Route path="/dashboard" element={<DashboardPage />} />
                       <Route path="/stories" element={<StoriesPage />} />
                       <Route path="/locality" element={<LocalityPage />} />
@@ -95,6 +98,7 @@ function App() {
                       <Route path="/services" element={<Services />} />
                       <Route path="/package" element={<Packages />} />
                       <Route path="/lead" element={<Leads />} />
+                      <Route path="/apk-builds" element={<ApkBuildsPage />} />
                       <Route path="/users" element={<UsersPage />} />
                       <Route path="/settings" element={<SettingsPage />} />
                       <Route path="/payment/:bookingId" element={<PaymentPage />} />
