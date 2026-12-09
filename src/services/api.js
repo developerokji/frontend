@@ -1316,3 +1316,27 @@ export const rbacAPI = {
   },
 };
 
+// APK Builds (Upload & Tester Download) API
+export const apkBuildsAPI = {
+  getAll: async (appType = '') => {
+    const response = await api.get('/admin/apk-builds', {
+      params: appType ? { appType } : {},
+    });
+    return response.data?.data || response.data;
+  },
+
+  upload: async (formData, onUploadProgress) => {
+    const response = await api.post('/admin/apk-builds', formData, {
+      timeout: 300000, // 5 minutes for large APK uploads
+      onUploadProgress,
+    });
+    return response.data?.data || response.data;
+  },
+
+  delete: async (id) => {
+    const response = await api.delete(`/admin/apk-builds/${id}`);
+    return response.data?.data || response.data;
+  },
+};
+
+
