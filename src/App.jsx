@@ -14,6 +14,7 @@ import BannerPage from './pages/BannerPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
 import ApkBuildsPage from './pages/ApkBuildsPage';
+import WhatsappBotPage from './pages/WhatsappBotPage';
 import AppLayout from './components/AppLayout';
 import AddCategoryPage from './pages/AddCategoryPage';
 import AddSubCategoryPage from './pages/AddSubCategoryPage';
@@ -48,6 +49,7 @@ const ROUTE_TITLES = {
   '/services': 'Services | OKJi',
   '/package': 'Package | OKJi',
   '/lead': 'Lead | OKJi',
+  '/whatsapp-bot': 'WhatsApp AI Bot | OKJi',
   '/apk-builds': 'APK Builds | OKJi',
   '/users': 'Users | OKJi',
   '/settings': 'Settings | OKJi',
@@ -98,6 +100,7 @@ function App() {
                       <Route path="/services" element={<Services />} />
                       <Route path="/package" element={<Packages />} />
                       <Route path="/lead" element={<Leads />} />
+                      <Route path="/whatsapp-bot" element={<WhatsappBotPage />} />
                       <Route path="/apk-builds" element={<ApkBuildsPage />} />
                       <Route path="/users" element={<UsersPage />} />
                       <Route path="/settings" element={<SettingsPage />} />

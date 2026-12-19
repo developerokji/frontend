@@ -118,6 +118,7 @@ export const getFirstAccessibleRoute = () => {
     { path: '/partner/list', perm: 'partners.view' },
     { path: '/partner/subscription', perm: 'partners.subscriptions.view' },
     { path: '/package', perm: 'packages.view' },
+    { path: '/whatsapp-bot', perm: ['settings.view', 'leads.view'] },
     { path: '/apk-builds', perm: ['apk.view', 'apk.upload'] },
     { path: '/settings', perm: 'settings.view' },
   ];
