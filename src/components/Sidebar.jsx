@@ -26,6 +26,12 @@ const menuItems = [
   { icon: 'bi-box', text: 'Package', path: '/package', permission: 'packages.view' },
   { icon: 'bi-telephone', text: 'Lead', path: '/lead', permission: 'leads.view' },
   {
+    icon: 'bi-whatsapp',
+    text: 'WhatsApp AI Bot',
+    path: '/whatsapp-bot',
+    permission: ['settings.view', 'leads.view'],
+  },
+  {
     icon: 'bi-android2',
     text: 'APK Builds',
     path: '/apk-builds',

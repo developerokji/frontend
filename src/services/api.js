@@ -1339,4 +1339,45 @@ export const apkBuildsAPI = {
   },
 };
 
+// WhatsApp + AI Booking Assistant API
+export const whatsappAPI = {
+  getConfig: async () => {
+    const response = await api.get('/whatsapp/config');
+    return response.data?.data || response.data;
+  },
+
+  updateConfig: async (payload) => {
+    const response = await api.put('/whatsapp/config', payload);
+    return response.data?.data || response.data;
+  },
+
+  toggleJourney: async (isEnabled) => {
+    const response = await api.patch('/whatsapp/toggle', { isEnabled });
+    return response.data?.data || response.data;
+  },
+
+  listSessions: async (search = '') => {
+    const response = await api.get('/whatsapp/sessions', {
+      params: search ? { search } : {},
+    });
+    return response.data?.data || response.data;
+  },
+
+  getSessionMessages: async (waId) => {
+    const response = await api.get(`/whatsapp/sessions/${waId}/messages`);
+    return response.data?.data || response.data;
+  },
+
+  clearSession: async (waId) => {
+    const response = await api.delete(`/whatsapp/sessions/${waId}/messages`);
+    return response.data;
+  },
+
+  simulateMessage: async (payload) => {
+    const response = await api.post('/whatsapp/simulate', payload);
+    return response.data?.data || response.data;
+  },
+};
+
+
 
