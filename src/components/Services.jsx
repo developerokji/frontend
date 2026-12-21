@@ -130,7 +130,7 @@ const Services = () => {
   const handleToggleStatus = async (id, currentStatus) => {
     try {
       setError(null);
-      const newStatus = currentStatus === 'on' ? 'off' : 'on';
+      const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
       await servicesAPI.update(id, { status: newStatus });
       setServices((prev) =>
         prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s))
@@ -297,7 +297,7 @@ const Services = () => {
                   <tbody>
                     {services.map((record, index) => {
                       const srNo = (currentPage - 1) * limit + index + 1;
-                      const isActive = record.status === 'on';
+                      const isActive = record.status === 'active';
                       const isDeleting = deletingId === record.id;
 
                       return (
@@ -394,7 +394,7 @@ const Services = () => {
               <div className="d-md-none d-flex flex-column gap-2">
                 {services.map((record, index) => {
                   const srNo = (currentPage - 1) * limit + index + 1;
-                  const isActive = record.status === 'on';
+                  const isActive = record.status === 'active';
                   const isDeleting = deletingId === record.id;
 
                   return (
