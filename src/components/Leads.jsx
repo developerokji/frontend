@@ -208,7 +208,7 @@ const Leads = () => {
 
   const renderActionButtons = (record) => (
     <div className="d-inline-flex align-items-center gap-2 flex-nowrap">
-      {can(['leads.view', 'leads.status', 'leads.assign', 'leads.logs.view', 'leads.refund']) && (
+      {can(['leads.view', 'leads.status', 'leads.assign', 'leads.logs.view', 'leads.refund', 'leads.receipt']) && (
         <button
           type="button"
           className="btn btn-sm btn-primary px-2 py-1"
@@ -216,16 +216,6 @@ const Leads = () => {
           title="View Lead Details, Status, Partner Assignment, Logs & Refund"
         >
           <i className="bi bi-eye"></i>
-        </button>
-      )}
-      {can('leads.receipt') && (
-        <button
-          type="button"
-          className="btn btn-sm btn-outline-dark px-2 py-1"
-          onClick={() => handleOpenBookingModal(record, 'receipt')}
-          title="Preview, Download PDF & Share Bill Receipt"
-        >
-          <i className="bi bi-receipt"></i>
         </button>
       )}
       {isBookingPayable(record) ? (
