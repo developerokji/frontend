@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { settingsAPI } from '../services/api';
+import { settingsAPI, receiptAPI } from '../services/api';
 import { usePermissions } from '../utils/auth';
 
 const DEFAULT_ENUMS = {
@@ -72,6 +72,12 @@ const TABS = [
     icon: 'bi-phone',
     categories: ['maintenance', 'versions'],
   },
+  {
+    id: 'email_receipt',
+    label: 'Email & Bill Receipt (SES / SMTP)',
+    icon: 'bi-envelope-check',
+    categories: [],
+  },
 ];
 
 const SettingsPage = () => {
@@ -93,6 +99,26 @@ const SettingsPage = () => {
     GMAP_API_KEY: true,
   });
 
+  // Email & Bill Receipt (AWS SES / SMTP) Config State
+  const [emailConfig, setEmailConfig] = useState({
+    isEnabled: true,
+    provider: 'SMTP',
+    fromName: 'OKJI Home Services',
+    fromEmail: 'noreply@okjii.com',
+    sesRegion: 'ap-south-1',
+    sesAccessKeyId: '',
+    sesSecretAccessKey: '',
+    smtpHost: 'smtp.gmail.com',
+    smtpPort: 587,
+    smtpSecure: false,
+    smtpUser: '',
+    smtpPass: '',
+    autoSendOnPayment: true,
+    autoSendOnComplete: true,
+  });
+  const [testEmailTo, setTestEmailTo] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+
   const currentTabConfig = TABS.find((t) => t.id === activeTab) || TABS[0];
 
   const loadAllSettings = useCallback(async () => {
@@ -100,12 +126,18 @@ const SettingsPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await settingsAPI.getAll();
+      const [data, mailCfg] = await Promise.all([
+        settingsAPI.getAll(),
+        receiptAPI.getEmailConfig().catch(() => null),
+      ]);
       if (data?.settings) {
         setFormData(data.settings);
       }
       if (data?.enums) {
         setDbEnums((prev) => ({ ...prev, ...data.enums }));
+      }
+      if (mailCfg) {
+        setEmailConfig(mailCfg);
       }
     } catch (err) {
       try {
@@ -202,6 +234,18 @@ const SettingsPage = () => {
     setSuccessMsg(null);
 
     try {
+      if (activeTab === 'email_receipt') {
+        const updatedMail = await receiptAPI.updateEmailConfig(emailConfig);
+        setEmailConfig(updatedMail);
+        setSuccessMsg(
+          `Email & Bill Receipt settings saved! Mail Service: ${
+            updatedMail.isEnabled ? 'ON' : 'OFF'
+          } | Active Provider: ${updatedMail.provider}`,
+        );
+        setSaving(false);
+        return;
+      }
+
       const payload = { ...formData };
       delete payload.id;
       delete payload.created_at;
@@ -847,6 +891,278 @@ const SettingsPage = () => {
     </div>
   );
 
+  const handleSendTestEmail = async () => {
+    if (!testEmailTo.trim()) return;
+    setSendingTestEmail(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await receiptAPI.updateEmailConfig(emailConfig);
+      const res = await receiptAPI.sendTestEmail(testEmailTo.trim());
+      setSuccessMsg(res?.message || `Test email sent to ${testEmailTo.trim()}!`);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Test email failed');
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
+
+  const renderEmailReceiptSettings = () => (
+    <div className="row g-3">
+      {/* Master Mail Service ON/OFF & Provider Selector Card */}
+      <div className="col-12">
+        <div className="card border bg-light-subtle">
+          <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <h6 className="fw-bold mb-1 d-flex align-items-center gap-2">
+                <i className="bi bi-envelope-check-fill text-primary"></i>
+                Mail Service Master Switch & Provider Flag
+                <span className={`badge ${emailConfig.isEnabled ? 'bg-success' : 'bg-secondary'}`}>
+                  {emailConfig.isEnabled ? 'MAIL SERVICE: ON' : 'MAIL SERVICE: OFF'}
+                </span>
+                <span className="badge bg-primary">PROVIDER: {emailConfig.provider}</span>
+              </h6>
+              <small className="text-muted">
+                Toggle whether customer Bill Receipt emails are enabled, and choose between AWS SES
+                or SMTP.
+              </small>
+            </div>
+
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <div className="btn-group btn-group-sm" role="group">
+                <button
+                  type="button"
+                  className={`btn fw-semibold ${
+                    emailConfig.isEnabled ? 'btn-success' : 'btn-outline-secondary'
+                  }`}
+                  onClick={() => setEmailConfig((p) => ({ ...p, isEnabled: true }))}
+                >
+                  Mail ON
+                </button>
+                <button
+                  type="button"
+                  className={`btn fw-semibold ${
+                    !emailConfig.isEnabled ? 'btn-danger' : 'btn-outline-secondary'
+                  }`}
+                  onClick={() => setEmailConfig((p) => ({ ...p, isEnabled: false }))}
+                >
+                  Mail OFF
+                </button>
+              </div>
+
+              <div className="btn-group btn-group-sm ms-2" role="group">
+                <button
+                  type="button"
+                  className={`btn fw-semibold ${
+                    emailConfig.provider === 'SES' ? 'btn-primary' : 'btn-outline-secondary'
+                  }`}
+                  onClick={() => setEmailConfig((p) => ({ ...p, provider: 'SES' }))}
+                >
+                  Use AWS SES
+                </button>
+                <button
+                  type="button"
+                  className={`btn fw-semibold ${
+                    emailConfig.provider === 'SMTP' ? 'btn-primary' : 'btn-outline-secondary'
+                  }`}
+                  onClick={() => setEmailConfig((p) => ({ ...p, provider: 'SMTP' }))}
+                >
+                  Use SMTP
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Sender Identity & Auto-Send Flags */}
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">Sender Display Name</label>
+        <input
+          type="text"
+          className="form-control"
+          value={emailConfig.fromName || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, fromName: e.target.value }))}
+          placeholder="OKJI Home Services"
+        />
+      </div>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">Sender Email Address (Verified in SES/SMTP)</label>
+        <input
+          type="email"
+          className="form-control"
+          value={emailConfig.fromEmail || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, fromEmail: e.target.value }))}
+          placeholder="noreply@okjii.com"
+        />
+      </div>
+
+      <div className="col-md-6">
+        <div className="form-check form-switch mt-1">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            id="autoSendPaymentSwitch"
+            checked={Boolean(emailConfig.autoSendOnPayment)}
+            onChange={(e) =>
+              setEmailConfig((p) => ({ ...p, autoSendOnPayment: e.target.checked }))
+            }
+          />
+          <label className="form-check-label fw-semibold" htmlFor="autoSendPaymentSwitch">
+            Auto-email Bill Receipt when Customer Payment is Received
+          </label>
+        </div>
+      </div>
+      <div className="col-md-6">
+        <div className="form-check form-switch mt-1">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            id="autoSendCompleteSwitch"
+            checked={Boolean(emailConfig.autoSendOnComplete)}
+            onChange={(e) =>
+              setEmailConfig((p) => ({ ...p, autoSendOnComplete: e.target.checked }))
+            }
+          />
+          <label className="form-check-label fw-semibold" htmlFor="autoSendCompleteSwitch">
+            Auto-email Final Bill Receipt when Booking is Completed
+          </label>
+        </div>
+      </div>
+
+      <hr className="my-3" />
+
+      {/* AWS SES Configuration */}
+      <div className="col-12">
+        <h6 className="fw-bold text-primary mb-1">
+          1. AWS SES Configuration {emailConfig.provider === 'SES' && '(Currently Active)'}
+        </h6>
+      </div>
+      <div className="col-md-4">
+        <label className="form-label fw-semibold">AWS SES Region</label>
+        <input
+          type="text"
+          className="form-control"
+          value={emailConfig.sesRegion || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, sesRegion: e.target.value }))}
+          placeholder="ap-south-1"
+        />
+      </div>
+      <div className="col-md-4">
+        <label className="form-label fw-semibold">AWS SES Access Key ID</label>
+        <input
+          type="text"
+          className="form-control"
+          value={emailConfig.sesAccessKeyId || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, sesAccessKeyId: e.target.value }))}
+          placeholder="AKIA..."
+        />
+      </div>
+      <div className="col-md-4">
+        <label className="form-label fw-semibold">AWS SES Secret Access Key</label>
+        <input
+          type="password"
+          className="form-control"
+          value={emailConfig.sesSecretAccessKey || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, sesSecretAccessKey: e.target.value }))}
+          placeholder="Secret key..."
+        />
+      </div>
+
+      <hr className="my-3" />
+
+      {/* SMTP Configuration */}
+      <div className="col-12">
+        <h6 className="fw-bold text-success mb-1">
+          2. SMTP Server Configuration {emailConfig.provider === 'SMTP' && '(Currently Active)'}
+        </h6>
+      </div>
+      <div className="col-md-5">
+        <label className="form-label fw-semibold">SMTP Host</label>
+        <input
+          type="text"
+          className="form-control"
+          value={emailConfig.smtpHost || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpHost: e.target.value }))}
+          placeholder="smtp.gmail.com"
+        />
+      </div>
+      <div className="col-md-3">
+        <label className="form-label fw-semibold">SMTP Port</label>
+        <input
+          type="number"
+          className="form-control"
+          value={emailConfig.smtpPort ?? 587}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpPort: Number(e.target.value) }))}
+          placeholder="587"
+        />
+      </div>
+      <div className="col-md-4 d-flex align-items-end">
+        <div className="form-check form-switch mb-2">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            id="smtpSecureSwitch"
+            checked={Boolean(emailConfig.smtpSecure)}
+            onChange={(e) => setEmailConfig((p) => ({ ...p, smtpSecure: e.target.checked }))}
+          />
+          <label className="form-check-label fw-semibold" htmlFor="smtpSecureSwitch">
+            Use SSL/TLS (Port 465)
+          </label>
+        </div>
+      </div>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">SMTP Username / Email</label>
+        <input
+          type="text"
+          className="form-control"
+          value={emailConfig.smtpUser || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpUser: e.target.value }))}
+          placeholder="your-email@gmail.com"
+        />
+      </div>
+      <div className="col-md-6">
+        <label className="form-label fw-semibold">SMTP Password / App Password</label>
+        <input
+          type="password"
+          className="form-control"
+          value={emailConfig.smtpPass || ''}
+          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpPass: e.target.value }))}
+          placeholder="SMTP or App Password"
+        />
+      </div>
+
+      {/* Send Test Email Box */}
+      <div className="col-12 mt-3">
+        <div className="card border-primary-subtle bg-light">
+          <div className="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span className="small fw-semibold">
+              <i className="bi bi-send-check me-1 text-primary"></i>
+              Test Active Provider ({emailConfig.provider}):
+            </span>
+            <div className="input-group input-group-sm" style={{ maxWidth: 420 }}>
+              <input
+                type="email"
+                className="form-control"
+                placeholder="Enter recipient email to test..."
+                value={testEmailTo}
+                onChange={(e) => setTestEmailTo(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-primary fw-semibold"
+                disabled={sendingTestEmail || !testEmailTo.trim()}
+                onClick={handleSendTestEmail}
+              >
+                {sendingTestEmail ? 'Sending...' : `Send Test via ${emailConfig.provider}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
   const renderActiveTabContent = () => {
     switch (activeTab) {
       case 'cashfree':
@@ -863,6 +1179,8 @@ const SettingsPage = () => {
         return renderContactsSettings();
       case 'versions':
         return renderVersionsSettings();
+      case 'email_receipt':
+        return renderEmailReceiptSettings();
       default:
         return renderCashfreeSettings();
     }

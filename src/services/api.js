@@ -1379,5 +1379,54 @@ export const whatsappAPI = {
   },
 };
 
+// Bill Receipt & Email Service (AWS SES / SMTP) API
+export const receiptAPI = {
+  getReceipt: async (bookingId) => {
+    const response = await api.get(`/bookings/${bookingId}/receipt`);
+    return response.data?.data || response.data;
+  },
+
+  getPreviewUrl: (bookingId) => {
+    const token = localStorage.getItem('authToken') || '';
+    const base = (api.defaults.baseURL || '/api/v1').replace(/\/+$/, '');
+    return `${base}/bookings/${bookingId}/receipt/preview?token=${encodeURIComponent(token)}`;
+  },
+
+  getDownloadUrl: (bookingId) => {
+    const token = localStorage.getItem('authToken') || '';
+    const base = (api.defaults.baseURL || '/api/v1').replace(/\/+$/, '');
+    return `${base}/bookings/${bookingId}/receipt/download?token=${encodeURIComponent(token)}`;
+  },
+
+  sendReceiptEmail: async (bookingId, email = '') => {
+    const response = await api.post(
+      `/bookings/${bookingId}/receipt/send-email`,
+      email ? { email } : {},
+    );
+    return response.data;
+  },
+
+  getEmailConfig: async () => {
+    const response = await api.get('/bookings/email-config');
+    return response.data?.data || response.data;
+  },
+
+  updateEmailConfig: async (payload) => {
+    const response = await api.put('/bookings/email-config', payload);
+    return response.data?.data || response.data;
+  },
+
+  toggleEmailConfig: async (payload) => {
+    const response = await api.patch('/bookings/email-config/toggle', payload);
+    return response.data?.data || response.data;
+  },
+
+  sendTestEmail: async (email) => {
+    const response = await api.post('/bookings/email-config/test', { email });
+    return response.data;
+  },
+};
+
+
 
 

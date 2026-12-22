@@ -34,6 +34,7 @@ const WhatsappBotPage = () => {
     geminiApiKey: '',
     welcomeMessage:
       'Namaste! Welcome to *OKJI Home Services*. How can I help you book a service today?',
+    catalogDisplayMode: 'list',
     isEnabled: true,
   });
 
@@ -122,6 +123,25 @@ const WhatsappBotPage = () => {
       showToast(err.message || 'Failed to toggle WhatsApp Journey', 'danger');
     } finally {
       setTogglingJourney(false);
+    }
+  };
+
+  const handleChangeDisplayMode = async (nextMode) => {
+    try {
+      const updated = await whatsappAPI.updateConfig({
+        ...config,
+        catalogDisplayMode: nextMode,
+      });
+      setConfig(updated);
+      const label =
+        nextMode === 'option1'
+          ? 'Option 1 (Image Header + List)'
+          : nextMode === 'option2'
+            ? 'Option 2 (Visual Image Cards)'
+            : 'Compact Text List';
+      showToast(`Catalog Display Mode switched to: ${label}`, 'info');
+    } catch (err) {
+      showToast(err.message || 'Failed to switch display mode', 'danger');
     }
   };
 
@@ -298,7 +318,53 @@ const WhatsappBotPage = () => {
             </div>
           </div>
 
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            {/* 3-Mode Catalog Display Selector */}
+            <div className="d-flex align-items-center gap-2 bg-light border rounded-3 px-2 py-1">
+              <span className="small fw-semibold text-muted ms-1">
+                <i className="bi bi-card-image me-1 text-primary"></i>
+                Catalog Style:
+              </span>
+              <div className="btn-group btn-group-sm" role="group" aria-label="Catalog Display Mode">
+                <button
+                  type="button"
+                  className={`btn ${
+                    (config.catalogDisplayMode || 'list') === 'list'
+                      ? 'btn-primary fw-semibold'
+                      : 'btn-outline-secondary bg-white'
+                  }`}
+                  onClick={() => handleChangeDisplayMode('list')}
+                  title="Compact popup text list (Name & Price)"
+                >
+                  📋 Text List
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${
+                    config.catalogDisplayMode === 'option1'
+                      ? 'btn-primary fw-semibold'
+                      : 'btn-outline-secondary bg-white'
+                  }`}
+                  onClick={() => handleChangeDisplayMode('option1')}
+                  title="Option 1: Category/Sub-Category Image Banner + List & Service Image on Cart"
+                >
+                  🖼️ Option 1 (Banner + List)
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${
+                    config.catalogDisplayMode === 'option2'
+                      ? 'btn-primary fw-semibold'
+                      : 'btn-outline-secondary bg-white'
+                  }`}
+                  onClick={() => handleChangeDisplayMode('option2')}
+                  title="Option 2: Visual Image + Button Cards for every Category, Sub-Category & Service"
+                >
+                  🗂️ Option 2 (Visual Cards)
+                </button>
+              </div>
+            </div>
+
             <button
               type="button"
               disabled={togglingJourney}
@@ -581,6 +647,17 @@ const WhatsappBotPage = () => {
                           fontSize: 13.5,
                         }}
                       >
+                        {!isInbound && p.headerImageUrl && (
+                          <div className="mb-2 overflow-hidden rounded" style={{ maxHeight: 165 }}>
+                            <img
+                              src={p.headerImageUrl}
+                              alt={p.headerText || 'Service'}
+                              className="w-100"
+                              style={{ objectFit: 'cover', maxHeight: 165, borderRadius: 8 }}
+                            />
+                          </div>
+                        )}
+
                         {!isInbound && p.headerText && (
                           <div className="fw-bold text-dark mb-1 border-bottom pb-1">
                             {p.headerText}
