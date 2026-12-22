@@ -218,6 +218,16 @@ const Leads = () => {
           <i className="bi bi-eye"></i>
         </button>
       )}
+      {can('leads.receipt') && (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-dark px-2 py-1"
+          onClick={() => handleOpenBookingModal(record, 'receipt')}
+          title="Preview, Download PDF & Share Bill Receipt"
+        >
+          <i className="bi bi-receipt"></i>
+        </button>
+      )}
       {isBookingPayable(record) ? (
         can('leads.pay') ? (
           <button
