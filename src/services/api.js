@@ -1,4 +1,4 @@
-import { api } from './apiClient';
+import apiClient, { api } from './apiClient';
 
 export { api };
 
@@ -1388,13 +1388,19 @@ export const receiptAPI = {
 
   getPreviewUrl: (bookingId) => {
     const token = localStorage.getItem('authToken') || '';
-    const base = (api.defaults.baseURL || '/api/v1').replace(/\/+$/, '');
+    const base = (apiClient?.defaults?.baseURL || 'https://dev-api.okjii.com/api/v1').replace(
+      /\/+$/,
+      '',
+    );
     return `${base}/bookings/${bookingId}/receipt/preview?token=${encodeURIComponent(token)}`;
   },
 
   getDownloadUrl: (bookingId) => {
     const token = localStorage.getItem('authToken') || '';
-    const base = (api.defaults.baseURL || '/api/v1').replace(/\/+$/, '');
+    const base = (apiClient?.defaults?.baseURL || 'https://dev-api.okjii.com/api/v1').replace(
+      /\/+$/,
+      '',
+    );
     return `${base}/bookings/${bookingId}/receipt/download?token=${encodeURIComponent(token)}`;
   },
 

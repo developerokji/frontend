@@ -57,6 +57,8 @@ const BookingModal = ({
   const [refundReason, setRefundReason] = useState('');
 
   // Bill Receipt & Email state
+  const [showReceiptPreview, setShowReceiptPreview] = useState(false);
+  const [showSharePanel, setShowSharePanel] = useState(false);
   const [receiptHtml, setReceiptHtml] = useState('');
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [emailConfig, setEmailConfig] = useState(null);
@@ -84,6 +86,9 @@ const BookingModal = ({
       if (data) {
         setDetailData(data);
         syncFormWithBooking(data);
+        if (data.clientEmail) {
+          setRecipientEmail((prev) => prev || data.clientEmail);
+        }
       }
     } catch (err) {
       console.error('Failed to fetch booking details:', err);
@@ -119,7 +124,8 @@ const BookingModal = ({
 
   useEffect(() => {
     if (show && bookingData) {
-      setActiveTab(initialTab || 'details');
+      const startInReceipt = initialTab === 'receipt';
+      setActiveTab(startInReceipt ? 'details' : initialTab || 'details');
       setDetailData(bookingData);
       syncFormWithBooking(bookingData);
       setFeedback({ type: '', message: '' });
@@ -128,6 +134,11 @@ const BookingModal = ({
       fetchEligiblePartners(bookingData.id);
       setRecipientEmail(bookingData.clientEmail || '');
       setReceiptHtml('');
+      setShowReceiptPreview(startInReceipt);
+      setShowSharePanel(startInReceipt);
+      if (startInReceipt) {
+        loadReceiptPreview(bookingData.id);
+      }
     }
   }, [show, bookingData?.id, initialTab]);
 
@@ -142,8 +153,8 @@ const BookingModal = ({
       if (recRes?.html) {
         setReceiptHtml(recRes.html);
       }
-      if (recRes?.receipt?.customer?.email && !recipientEmail) {
-        setRecipientEmail(recRes.receipt.customer.email);
+      if (recRes?.receipt?.customer?.email) {
+        setRecipientEmail((prev) => prev || recRes.receipt.customer.email);
       }
       if (cfgRes) {
         setEmailConfig(cfgRes);
@@ -152,22 +163,6 @@ const BookingModal = ({
       console.error('Failed to load bill receipt:', err);
     } finally {
       setReceiptLoading(false);
-    }
-  };
-
-  const handleToggleMailFlag = async (payload) => {
-    try {
-      const updated = await receiptAPI.toggleEmailConfig(payload);
-      setEmailConfig(updated);
-      setFeedback({
-        type: 'info',
-        message: `Mail Service is now ${updated.isEnabled ? 'ON' : 'OFF'} (Provider: ${updated.provider})`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'danger',
-        message: err.response?.data?.message || err.message || 'Failed to update mail setting',
-      });
     }
   };
 
@@ -192,6 +187,53 @@ const BookingModal = ({
     } finally {
       setSendingEmail(false);
     }
+  };
+
+  const handleShareViaWhatsApp = () => {
+    const downloadUrl = receiptAPI.getDownloadUrl(currentBooking.id);
+    const phoneDigits = String(currentBooking.clientPhone || '').replace(/\D/g, '');
+    const waPhone =
+      phoneDigits.length === 10
+        ? `91${phoneDigits}`
+        : phoneDigits.length > 10
+          ? phoneDigits
+          : '';
+    const shareText = [
+      `*OKJI Home Services — Official Bill Receipt*`,
+      `Order ID: *${currentBooking.bookingOrderId || `#${currentBooking.id}`}*`,
+      `Service: *${currentBooking.serviceName || 'Home Service'}*`,
+      `Total Amount: *${formatCurrency(currentBooking.total)}*`,
+      `Status: *${currentBooking.customerPayment === 'received' ? 'PAID' : 'PENDING'}*`,
+      ``,
+      `Download PDF Receipt:`,
+      downloadUrl,
+    ].join('\n');
+
+    const waUrl = waPhone
+      ? `https://wa.me/${waPhone}?text=${encodeURIComponent(shareText)}`
+      : `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleCopyReceiptLink = async () => {
+    const previewUrl = receiptAPI.getPreviewUrl(currentBooking.id);
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `OKJI Receipt — ${currentBooking.bookingOrderId || currentBooking.id}`,
+          text: `OKJI Bill Receipt for Order ${currentBooking.bookingOrderId || currentBooking.id} (${formatCurrency(currentBooking.total)})`,
+          url: previewUrl,
+        });
+        return;
+      }
+    } catch {
+      // Fall back to clipboard copy
+    }
+    navigator.clipboard.writeText(previewUrl);
+    setFeedback({
+      type: 'info',
+      message: 'Bill Receipt link copied to clipboard!',
+    });
   };
 
   if (!show) return null;
@@ -608,22 +650,6 @@ const BookingModal = ({
                   </button>
                 </li>
               )}
-              {can('leads.receipt') && (
-                <li className="nav-item">
-                  <button
-                    type="button"
-                    className={`nav-link fw-semibold ${activeTab === 'receipt' ? 'active text-primary' : 'text-muted'}`}
-                    onClick={() => {
-                      setActiveTab('receipt');
-                      setFeedback({ type: '', message: '' });
-                      loadReceiptPreview(currentBooking.id);
-                    }}
-                  >
-                    <i className="bi bi-receipt-cutoff me-1"></i>
-                    Bill Receipt
-                  </button>
-                </li>
-              )}
             </ul>
           </div>
 
@@ -976,6 +1002,178 @@ const BookingModal = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Bill Receipt Section (Directly Below Payment Breakdown in Lead Details) */}
+                {can('leads.receipt') && (
+                  <div className="col-12">
+                    <div className="card border-primary-subtle shadow-sm">
+                      <div className="card-body py-3">
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                          <div>
+                            <h6 className="fw-bold mb-1 text-primary d-flex align-items-center gap-2">
+                              <i className="bi bi-receipt-cutoff"></i>
+                              Customer Bill Receipt &amp; Invoice
+                            </h6>
+                            <small className="text-muted">
+                              Preview the live bill receipt, download the PDF invoice, or share it
+                              with the customer via WhatsApp, Email (SES/SMTP), or Link.
+                            </small>
+                          </div>
+
+                          <div className="d-flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className={`btn btn-sm fw-semibold ${
+                                showReceiptPreview ? 'btn-primary' : 'btn-outline-primary'
+                              }`}
+                              onClick={() => {
+                                const next = !showReceiptPreview;
+                                setShowReceiptPreview(next);
+                                setShowSharePanel(next);
+                                if (next && !receiptHtml) {
+                                  loadReceiptPreview(currentBooking.id);
+                                }
+                              }}
+                            >
+                              <i
+                                className={`bi ${
+                                  showReceiptPreview ? 'bi-eye-slash' : 'bi-eye'
+                                } me-1`}
+                              ></i>
+                              {showReceiptPreview ? 'Hide Receipt Preview' : 'Preview Bill Receipt'}
+                            </button>
+
+                            <a
+                              href={receiptAPI.getDownloadUrl(currentBooking.id)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-sm btn-danger fw-semibold"
+                            >
+                              <i className="bi bi-file-earmark-pdf-fill me-1"></i>
+                              Download PDF
+                            </a>
+
+                            <button
+                              type="button"
+                              className={`btn btn-sm fw-semibold ${
+                                showSharePanel ? 'btn-success' : 'btn-outline-success'
+                              }`}
+                              onClick={() => {
+                                const next = !showSharePanel;
+                                setShowSharePanel(next);
+                                if (next && !emailConfig) {
+                                  loadReceiptPreview(currentBooking.id);
+                                }
+                              }}
+                            >
+                              <i className="bi bi-share-fill me-1"></i>
+                              Share Receipt
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Share Receipt Options (WhatsApp, Email via SES/SMTP, Copy/Share Link) */}
+                        {(showSharePanel || showReceiptPreview) && (
+                          <div className="mt-3 pt-3 border-top">
+                            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                              <div className="d-flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-success fw-semibold"
+                                  onClick={handleShareViaWhatsApp}
+                                >
+                                  <i className="bi bi-whatsapp me-1"></i>
+                                  Share on WhatsApp ({currentBooking.clientPhone || 'Customer'})
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-dark fw-semibold"
+                                  onClick={handleCopyReceiptLink}
+                                >
+                                  <i className="bi bi-link-45deg me-1"></i>
+                                  Share / Copy Receipt Link
+                                </button>
+
+                                <a
+                                  href={receiptAPI.getPreviewUrl(currentBooking.id)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn btn-sm btn-outline-secondary fw-semibold"
+                                >
+                                  <i className="bi bi-printer me-1"></i>
+                                  Print Receipt
+                                </a>
+                              </div>
+                            </div>
+
+                            {/* Email Dispatch Input Row */}
+                            <div className="row g-2 align-items-center">
+                              <div className="col-md-8">
+                                <div className="input-group input-group-sm">
+                                  <span className="input-group-text bg-light fw-semibold">
+                                    <i className="bi bi-envelope me-1"></i>Email To
+                                  </span>
+                                  <input
+                                    type="email"
+                                    className="form-control"
+                                    placeholder="Enter customer email to send PDF receipt..."
+                                    value={recipientEmail}
+                                    onChange={(e) => setRecipientEmail(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                              <div className="col-md-4">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-primary fw-semibold w-100"
+                                  disabled={
+                                    sendingEmail || (emailConfig && !emailConfig.isEnabled)
+                                  }
+                                  onClick={handleSendReceiptEmail}
+                                >
+                                  {sendingEmail ? (
+                                    <>
+                                      <span className="spinner-border spinner-border-sm me-1"></span>
+                                      Sending via {emailConfig?.provider || 'Mail'}...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <i className="bi bi-send-check-fill me-1"></i>
+                                      Send Email ({emailConfig?.provider || 'SES/SMTP'})
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Inline Live Receipt Preview */}
+                        {showReceiptPreview && (
+                          <div className="mt-3 pt-3 border-top">
+                            {receiptLoading ? (
+                              <div className="text-center py-4">
+                                <div className="spinner-border spinner-border-sm text-primary me-2"></div>
+                                <span className="text-muted">Generating Bill Receipt...</span>
+                              </div>
+                            ) : receiptHtml ? (
+                              <div
+                                className="border rounded-3 overflow-hidden bg-white shadow-sm"
+                                dangerouslySetInnerHTML={{ __html: receiptHtml }}
+                              />
+                            ) : (
+                              <div className="alert alert-light border text-center py-3 mb-0">
+                                Unable to load inline preview. Click{' '}
+                                <strong>Download PDF</strong> above to view the receipt.
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Lead Assignment History */}
                 {Array.isArray(currentBooking.leadHistory) &&
@@ -1607,146 +1805,6 @@ const BookingModal = ({
                     </div>
                   )}
                 </div>
-              </div>
-            )}
-
-            {/* ==================== TAB 5: BILL RECEIPT (PREVIEW, DOWNLOAD & SES/SMTP EMAIL) ==================== */}
-            {activeTab === 'receipt' && (
-              <div>
-                {/* Top Action & Email Controls Bar */}
-                <div className="card border shadow-sm mb-3">
-                  <div className="card-body py-3">
-                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 pb-2 border-bottom">
-                      <div className="d-flex flex-wrap align-items-center gap-2">
-                        <span className="fw-bold text-dark">
-                          <i className="bi bi-envelope-paper me-1 text-primary"></i>
-                          Mail Service:
-                        </span>
-                        {emailConfig && can('settings.edit') && (
-                          <>
-                            <button
-                              type="button"
-                              className={`btn btn-sm fw-semibold ${
-                                emailConfig.isEnabled ? 'btn-success' : 'btn-outline-secondary'
-                              }`}
-                              onClick={() =>
-                                handleToggleMailFlag({ isEnabled: !emailConfig.isEnabled })
-                              }
-                            >
-                              <i
-                                className={`bi ${
-                                  emailConfig.isEnabled ? 'bi-toggle-on' : 'bi-toggle-off'
-                                } me-1`}
-                              ></i>
-                              {emailConfig.isEnabled ? 'Mail ON' : 'Mail OFF'}
-                            </button>
-
-                            <div className="btn-group btn-group-sm ms-1" role="group">
-                              <button
-                                type="button"
-                                className={`btn ${
-                                  emailConfig.provider === 'SES'
-                                    ? 'btn-primary fw-semibold'
-                                    : 'btn-outline-secondary'
-                                }`}
-                                onClick={() => handleToggleMailFlag({ provider: 'SES' })}
-                              >
-                                AWS SES
-                              </button>
-                              <button
-                                type="button"
-                                className={`btn ${
-                                  emailConfig.provider === 'SMTP'
-                                    ? 'btn-primary fw-semibold'
-                                    : 'btn-outline-secondary'
-                                }`}
-                                onClick={() => handleToggleMailFlag({ provider: 'SMTP' })}
-                              >
-                                SMTP
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="d-flex flex-wrap gap-2">
-                        <a
-                          href={receiptAPI.getPreviewUrl(currentBooking.id)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-sm btn-outline-dark fw-semibold"
-                        >
-                          <i className="bi bi-printer me-1"></i>
-                          Open Full Print View
-                        </a>
-                        <a
-                          href={receiptAPI.getDownloadUrl(currentBooking.id)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-sm btn-danger fw-semibold"
-                        >
-                          <i className="bi bi-file-earmark-pdf-fill me-1"></i>
-                          Download PDF Receipt
-                        </a>
-                      </div>
-                    </div>
-
-                    {/* Send Receipt Email Row */}
-                    <div className="row g-2 align-items-center">
-                      <div className="col-md-8">
-                        <div className="input-group input-group-sm">
-                          <span className="input-group-text bg-light fw-semibold">
-                            Customer Email
-                          </span>
-                          <input
-                            type="email"
-                            className="form-control"
-                            placeholder="Enter customer email to send PDF receipt..."
-                            value={recipientEmail}
-                            onChange={(e) => setRecipientEmail(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="col-md-4">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-primary fw-semibold w-100"
-                          disabled={sendingEmail || (emailConfig && !emailConfig.isEnabled)}
-                          onClick={handleSendReceiptEmail}
-                        >
-                          {sendingEmail ? (
-                            <>
-                              <span className="spinner-border spinner-border-sm me-1"></span>
-                              Sending via {emailConfig?.provider || 'Mail'}...
-                            </>
-                          ) : (
-                            <>
-                              <i className="bi bi-send-check-fill me-1"></i>
-                              Send Receipt ({emailConfig?.provider || 'SES/SMTP'})
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Embedded Receipt Preview */}
-                {receiptLoading ? (
-                  <div className="text-center py-5">
-                    <div className="spinner-border text-primary me-2"></div>
-                    <span className="text-muted">Generating Bill Receipt preview...</span>
-                  </div>
-                ) : receiptHtml ? (
-                  <div
-                    className="border rounded-3 overflow-hidden shadow-sm bg-white"
-                    dangerouslySetInnerHTML={{ __html: receiptHtml }}
-                  />
-                ) : (
-                  <div className="alert alert-light border text-center py-4">
-                    Click <strong>Download PDF Receipt</strong> or <strong>Open Full Print View</strong> above.
-                  </div>
-                )}
               </div>
             )}
           </div>
