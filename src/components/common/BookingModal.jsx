@@ -86,6 +86,9 @@ const BookingModal = ({
       if (data) {
         setDetailData(data);
         syncFormWithBooking(data);
+        if (data.clientEmail) {
+          setRecipientEmail((prev) => prev || data.clientEmail);
+        }
       }
     } catch (err) {
       console.error('Failed to fetch booking details:', err);
@@ -150,8 +153,8 @@ const BookingModal = ({
       if (recRes?.html) {
         setReceiptHtml(recRes.html);
       }
-      if (recRes?.receipt?.customer?.email && !recipientEmail) {
-        setRecipientEmail(recRes.receipt.customer.email);
+      if (recRes?.receipt?.customer?.email) {
+        setRecipientEmail((prev) => prev || recRes.receipt.customer.email);
       }
       if (cfgRes) {
         setEmailConfig(cfgRes);
@@ -160,22 +163,6 @@ const BookingModal = ({
       console.error('Failed to load bill receipt:', err);
     } finally {
       setReceiptLoading(false);
-    }
-  };
-
-  const handleToggleMailFlag = async (payload) => {
-    try {
-      const updated = await receiptAPI.toggleEmailConfig(payload);
-      setEmailConfig(updated);
-      setFeedback({
-        type: 'info',
-        message: `Mail Service is now ${updated.isEnabled ? 'ON' : 'OFF'} (Provider: ${updated.provider})`,
-      });
-    } catch (err) {
-      setFeedback({
-        type: 'danger',
-        message: err.response?.data?.message || err.message || 'Failed to update mail setting',
-      });
     }
   };
 
@@ -1042,6 +1029,7 @@ const BookingModal = ({
                               onClick={() => {
                                 const next = !showReceiptPreview;
                                 setShowReceiptPreview(next);
+                                setShowSharePanel(next);
                                 if (next && !receiptHtml) {
                                   loadReceiptPreview(currentBooking.id);
                                 }
@@ -1085,7 +1073,7 @@ const BookingModal = ({
                         </div>
 
                         {/* Share Receipt Options (WhatsApp, Email via SES/SMTP, Copy/Share Link) */}
-                        {showSharePanel && (
+                        {(showSharePanel || showReceiptPreview) && (
                           <div className="mt-3 pt-3 border-top">
                             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                               <div className="d-flex flex-wrap gap-2">
@@ -1117,54 +1105,6 @@ const BookingModal = ({
                                   Print Receipt
                                 </a>
                               </div>
-
-                              {emailConfig && can('settings.edit') && (
-                                <div className="d-flex align-items-center gap-2">
-                                  <button
-                                    type="button"
-                                    className={`btn btn-sm fw-semibold ${
-                                      emailConfig.isEnabled
-                                        ? 'btn-success'
-                                        : 'btn-outline-secondary'
-                                    }`}
-                                    onClick={() =>
-                                      handleToggleMailFlag({ isEnabled: !emailConfig.isEnabled })
-                                    }
-                                  >
-                                    <i
-                                      className={`bi ${
-                                        emailConfig.isEnabled ? 'bi-toggle-on' : 'bi-toggle-off'
-                                      } me-1`}
-                                    ></i>
-                                    {emailConfig.isEnabled ? 'Mail ON' : 'Mail OFF'}
-                                  </button>
-
-                                  <div className="btn-group btn-group-sm" role="group">
-                                    <button
-                                      type="button"
-                                      className={`btn ${
-                                        emailConfig.provider === 'SES'
-                                          ? 'btn-primary fw-semibold'
-                                          : 'btn-outline-secondary'
-                                      }`}
-                                      onClick={() => handleToggleMailFlag({ provider: 'SES' })}
-                                    >
-                                      AWS SES
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className={`btn ${
-                                        emailConfig.provider === 'SMTP'
-                                          ? 'btn-primary fw-semibold'
-                                          : 'btn-outline-secondary'
-                                      }`}
-                                      onClick={() => handleToggleMailFlag({ provider: 'SMTP' })}
-                                    >
-                                      SMTP
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
                             </div>
 
                             {/* Email Dispatch Input Row */}
