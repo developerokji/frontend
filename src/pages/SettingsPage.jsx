@@ -92,12 +92,7 @@ const SettingsPage = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
-  const [showSecrets, setShowSecrets] = useState({
-    DEV_CASHFREE_SECRET_KEY: true,
-    PRO_CASHFREE_SECRET_KEY: true,
-    MSG91_AUTH_KEY: true,
-    GMAP_API_KEY: true,
-  });
+  const [secretManagerInfo, setSecretManagerInfo] = useState(null);
 
   // Email & Bill Receipt (AWS SES / SMTP) Config State
   const [emailConfig, setEmailConfig] = useState({
@@ -106,13 +101,9 @@ const SettingsPage = () => {
     fromName: 'OKJI Home Services',
     fromEmail: 'noreply@okjii.com',
     sesRegion: 'ap-south-1',
-    sesAccessKeyId: '',
-    sesSecretAccessKey: '',
     smtpHost: 'smtp.gmail.com',
     smtpPort: 587,
     smtpSecure: false,
-    smtpUser: '',
-    smtpPass: '',
     autoSendOnPayment: true,
     autoSendOnComplete: true,
   });
@@ -136,8 +127,14 @@ const SettingsPage = () => {
       if (data?.enums) {
         setDbEnums((prev) => ({ ...prev, ...data.enums }));
       }
+      if (data?.secretManager) {
+        setSecretManagerInfo(data.secretManager);
+      }
       if (mailCfg) {
         setEmailConfig(mailCfg);
+        if (mailCfg.secretManager && !data?.secretManager) {
+          setSecretManagerInfo(mailCfg.secretManager);
+        }
       }
     } catch (err) {
       try {
@@ -264,8 +261,41 @@ const SettingsPage = () => {
     }
   };
 
-  const toggleSecret = (key) => {
-    setShowSecrets((prev) => ({ ...prev, [key]: !prev[key] }));
+  const isSecretLoaded = (keyName) => {
+    const map =
+      secretManagerInfo?.configuredKeys ||
+      emailConfig?.secretManager?.configuredKeys ||
+      {};
+    return Boolean(map[keyName]);
+  };
+
+  const renderSecretBadgeRow = (keyName, label) => {
+    const loaded = isSecretLoaded(keyName);
+    return (
+      <div
+        key={keyName}
+        className="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 px-3 rounded-2 border bg-light mb-2"
+      >
+        <div className="min-w-0">
+          <div className="fw-semibold small text-dark text-break">{label}</div>
+          <code className="small text-muted text-break">{keyName}</code>
+        </div>
+        <span
+          className={`badge flex-shrink-0 ${
+            loaded
+              ? 'bg-success-subtle text-success border border-success'
+              : 'bg-warning-subtle text-dark border border-warning'
+          }`}
+        >
+          <i
+            className={`bi ${
+              loaded ? 'bi-shield-lock-fill' : 'bi-exclamation-circle'
+            } me-1`}
+          ></i>
+          {loaded ? 'Cached' : 'Not Set'}
+        </span>
+      </div>
+    );
   };
 
   const renderEnumDropdown = (fieldKey, title, helperText) => {
@@ -365,49 +395,12 @@ const SettingsPage = () => {
               {!isCashfreeProd && <span className="badge bg-warning text-dark">Active</span>}
             </div>
             <div className="card-body">
-              <div className="mb-3">
-                <label className="form-label fw-semibold">DEV_CASHFREE_URL</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={formData.DEV_CASHFREE_URL ?? ''}
-                  onChange={(e) => handleFieldChange('DEV_CASHFREE_URL', e.target.value)}
-                  placeholder="https://sandbox.cashfree.com/pg"
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label fw-semibold">DEV_CASHFREE_APP_ID</label>
-                <input
-                  type="text"
-                  className="form-control font-monospace"
-                  value={formData.DEV_CASHFREE_APP_ID ?? ''}
-                  onChange={(e) => handleFieldChange('DEV_CASHFREE_APP_ID', e.target.value)}
-                  placeholder="TEST..."
-                />
-              </div>
-              <div className="mb-0">
-                <label className="form-label fw-semibold">DEV_CASHFREE_SECRET_KEY</label>
-                <div className="input-group">
-                  <input
-                    type={showSecrets.DEV_CASHFREE_SECRET_KEY ? 'text' : 'password'}
-                    className="form-control font-monospace"
-                    value={formData.DEV_CASHFREE_SECRET_KEY ?? ''}
-                    onChange={(e) => handleFieldChange('DEV_CASHFREE_SECRET_KEY', e.target.value)}
-                    placeholder="cfsk_ma_test_..."
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => toggleSecret('DEV_CASHFREE_SECRET_KEY')}
-                    title={showSecrets.DEV_CASHFREE_SECRET_KEY ? 'Mask key' : 'Show key'}
-                  >
-                    <i
-                      className={`bi ${
-                        showSecrets.DEV_CASHFREE_SECRET_KEY ? 'bi-eye-slash' : 'bi-eye'
-                      }`}
-                    ></i>
-                  </button>
-                </div>
+              {renderSecretBadgeRow('DEV_CASHFREE_URL', 'Sandbox API URL')}
+              {renderSecretBadgeRow('DEV_CASHFREE_APP_ID', 'Sandbox App ID')}
+              {renderSecretBadgeRow('DEV_CASHFREE_SECRET_KEY', 'Sandbox Secret Key')}
+              <div className="small text-muted mt-2">
+                <i className="bi bi-lock-fill me-1 text-secondary"></i>
+                Managed via Secret Manager (<code>CASHFREE</code> group) &amp; cached on startup.
               </div>
             </div>
           </div>
@@ -423,49 +416,12 @@ const SettingsPage = () => {
               {isCashfreeProd && <span className="badge bg-danger">Active</span>}
             </div>
             <div className="card-body">
-              <div className="mb-3">
-                <label className="form-label fw-semibold">PRO_CASHFREE_URL</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={formData.PRO_CASHFREE_URL ?? ''}
-                  onChange={(e) => handleFieldChange('PRO_CASHFREE_URL', e.target.value)}
-                  placeholder="https://api.cashfree.com/pg"
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label fw-semibold">PRO_CASHFREE_APP_ID</label>
-                <input
-                  type="text"
-                  className="form-control font-monospace"
-                  value={formData.PRO_CASHFREE_APP_ID ?? ''}
-                  onChange={(e) => handleFieldChange('PRO_CASHFREE_APP_ID', e.target.value)}
-                  placeholder="Live App ID"
-                />
-              </div>
-              <div className="mb-0">
-                <label className="form-label fw-semibold">PRO_CASHFREE_SECRET_KEY</label>
-                <div className="input-group">
-                  <input
-                    type={showSecrets.PRO_CASHFREE_SECRET_KEY ? 'text' : 'password'}
-                    className="form-control font-monospace"
-                    value={formData.PRO_CASHFREE_SECRET_KEY ?? ''}
-                    onChange={(e) => handleFieldChange('PRO_CASHFREE_SECRET_KEY', e.target.value)}
-                    placeholder="cfsk_ma_prod_..."
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => toggleSecret('PRO_CASHFREE_SECRET_KEY')}
-                    title={showSecrets.PRO_CASHFREE_SECRET_KEY ? 'Mask key' : 'Show key'}
-                  >
-                    <i
-                      className={`bi ${
-                        showSecrets.PRO_CASHFREE_SECRET_KEY ? 'bi-eye-slash' : 'bi-eye'
-                      }`}
-                    ></i>
-                  </button>
-                </div>
+              {renderSecretBadgeRow('PRO_CASHFREE_URL', 'Production API URL')}
+              {renderSecretBadgeRow('PRO_CASHFREE_APP_ID', 'Production App ID')}
+              {renderSecretBadgeRow('PRO_CASHFREE_SECRET_KEY', 'Production Secret Key')}
+              <div className="small text-muted mt-2">
+                <i className="bi bi-lock-fill me-1 text-secondary"></i>
+                Managed via Secret Manager (<code>CASHFREE</code> group) &amp; cached on startup.
               </div>
             </div>
           </div>
@@ -663,53 +619,23 @@ const SettingsPage = () => {
 
       <div className="col-12">
         <hr className="my-2" />
-        <h6 className="fw-bold mb-0">MSG91 SMS Configuration</h6>
+        <h6 className="fw-bold mb-1">MSG91 SMS Configuration (Secret Manager Cache)</h6>
+        <small className="text-muted d-block mb-2">
+          Managed via Secret Manager (<code>MSG91</code> group) and cached in memory on startup.
+        </small>
       </div>
 
       <div className="col-12 col-md-6">
-        <label className="form-label fw-semibold">MSG91_URL</label>
-        <input
-          type="text"
-          className="form-control"
-          value={formData.MSG91_URL ?? ''}
-          onChange={(e) => handleFieldChange('MSG91_URL', e.target.value)}
-        />
+        {renderSecretBadgeRow('MSG91_URL', 'MSG91 Base URL')}
       </div>
       <div className="col-12 col-md-6">
-        <label className="form-label fw-semibold">MSG91_AUTH_KEY</label>
-        <div className="input-group">
-          <input
-            type={showSecrets.MSG91_AUTH_KEY ? 'text' : 'password'}
-            className="form-control font-monospace"
-            value={formData.MSG91_AUTH_KEY ?? ''}
-            onChange={(e) => handleFieldChange('MSG91_AUTH_KEY', e.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={() => toggleSecret('MSG91_AUTH_KEY')}
-          >
-            <i className={`bi ${showSecrets.MSG91_AUTH_KEY ? 'bi-eye-slash' : 'bi-eye'}`}></i>
-          </button>
-        </div>
+        {renderSecretBadgeRow('MSG91_AUTH_KEY', 'MSG91 SMS Auth Key')}
       </div>
       <div className="col-12 col-md-6">
-        <label className="form-label fw-semibold">MSG91_LOGIN_OTP_TEMPLATE_ID</label>
-        <input
-          type="text"
-          className="form-control font-monospace"
-          value={formData.MSG91_LOGIN_OTP_TEMPLATE_ID ?? ''}
-          onChange={(e) => handleFieldChange('MSG91_LOGIN_OTP_TEMPLATE_ID', e.target.value)}
-        />
+        {renderSecretBadgeRow('MSG91_LOGIN_OTP_TEMPLATE_ID', 'Login OTP Template ID')}
       </div>
       <div className="col-12 col-md-6">
-        <label className="form-label fw-semibold">MSG91_WORK_OTP_TEMPLATE_ID</label>
-        <input
-          type="text"
-          className="form-control font-monospace"
-          value={formData.MSG91_WORK_OTP_TEMPLATE_ID ?? ''}
-          onChange={(e) => handleFieldChange('MSG91_WORK_OTP_TEMPLATE_ID', e.target.value)}
-        />
+        {renderSecretBadgeRow('MSG91_WORK_OTP_TEMPLATE_ID', 'Work OTP Template ID')}
       </div>
     </div>
   );
@@ -717,36 +643,17 @@ const SettingsPage = () => {
   const renderIntegrationsSettings = () => (
     <div className="row g-3">
       <div className="col-12">
-        <label className="form-label fw-semibold">
-          Google Maps API Key <code className="small text-muted fw-normal">(GMAP_API_KEY)</code>
-        </label>
-        <div className="input-group">
-          <input
-            type={showSecrets.GMAP_API_KEY ? 'text' : 'password'}
-            className="form-control font-monospace"
-            value={formData.GMAP_API_KEY ?? ''}
-            onChange={(e) => handleFieldChange('GMAP_API_KEY', e.target.value)}
-          />
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={() => toggleSecret('GMAP_API_KEY')}
-          >
-            <i className={`bi ${showSecrets.GMAP_API_KEY ? 'bi-eye-slash' : 'bi-eye'}`}></i>
-          </button>
+        <div className="alert alert-info small mb-2">
+          <i className="bi bi-shield-lock-fill me-2"></i>
+          <strong>Zero API Keys in Database:</strong> Google Maps and Firebase/FCM credentials are
+          loaded once at server startup from AWS Secrets Manager into the in-memory cache.
         </div>
       </div>
-      <div className="col-12">
-        <label className="form-label fw-semibold">
-          Firebase / FCM Key <code className="small text-muted fw-normal">(FCM)</code>
-        </label>
-        <textarea
-          rows="4"
-          className="form-control font-monospace"
-          value={formData.FCM ?? ''}
-          onChange={(e) => handleFieldChange('FCM', e.target.value)}
-          placeholder="Optional FCM / Firebase configuration stored in DB"
-        />
+      <div className="col-12 col-md-6">
+        {renderSecretBadgeRow('GMAP_API_KEY', 'Google Maps API Key')}
+      </div>
+      <div className="col-12 col-md-6">
+        {renderSecretBadgeRow('FIREBASE_SERVICE_ACCOUNT_JSON', 'Firebase / FCM Service Account')}
       </div>
     </div>
   );
@@ -1032,104 +939,58 @@ const SettingsPage = () => {
 
       <hr className="my-3" />
 
-      {/* AWS SES Configuration */}
-      <div className="col-12">
-        <h6 className="fw-bold text-primary mb-1">
-          1. AWS SES Configuration {emailConfig.provider === 'SES' && '(Currently Active)'}
-        </h6>
-      </div>
-      <div className="col-md-4">
-        <label className="form-label fw-semibold">AWS SES Region</label>
-        <input
-          type="text"
-          className="form-control"
-          value={emailConfig.sesRegion || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, sesRegion: e.target.value }))}
-          placeholder="ap-south-1"
-        />
-      </div>
-      <div className="col-md-4">
-        <label className="form-label fw-semibold">AWS SES Access Key ID</label>
-        <input
-          type="text"
-          className="form-control"
-          value={emailConfig.sesAccessKeyId || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, sesAccessKeyId: e.target.value }))}
-          placeholder="AKIA..."
-        />
-      </div>
-      <div className="col-md-4">
-        <label className="form-label fw-semibold">AWS SES Secret Access Key</label>
-        <input
-          type="password"
-          className="form-control"
-          value={emailConfig.sesSecretAccessKey || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, sesSecretAccessKey: e.target.value }))}
-          placeholder="Secret key..."
-        />
-      </div>
-
-      <hr className="my-3" />
-
-      {/* SMTP Configuration */}
-      <div className="col-12">
-        <h6 className="fw-bold text-success mb-1">
-          2. SMTP Server Configuration {emailConfig.provider === 'SMTP' && '(Currently Active)'}
-        </h6>
-      </div>
-      <div className="col-md-5">
-        <label className="form-label fw-semibold">SMTP Host</label>
-        <input
-          type="text"
-          className="form-control"
-          value={emailConfig.smtpHost || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpHost: e.target.value }))}
-          placeholder="smtp.gmail.com"
-        />
-      </div>
-      <div className="col-md-3">
-        <label className="form-label fw-semibold">SMTP Port</label>
-        <input
-          type="number"
-          className="form-control"
-          value={emailConfig.smtpPort ?? 587}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpPort: Number(e.target.value) }))}
-          placeholder="587"
-        />
-      </div>
-      <div className="col-md-4 d-flex align-items-end">
-        <div className="form-check form-switch mb-2">
-          <input
-            className="form-check-input"
-            type="checkbox"
-            id="smtpSecureSwitch"
-            checked={Boolean(emailConfig.smtpSecure)}
-            onChange={(e) => setEmailConfig((p) => ({ ...p, smtpSecure: e.target.checked }))}
-          />
-          <label className="form-check-label fw-semibold" htmlFor="smtpSecureSwitch">
-            Use SSL/TLS (Port 465)
-          </label>
+      {/* Side-by-Side AWS SES & SMTP Secret Manager Cards */}
+      <div className="col-12 col-xl-6">
+        <div
+          className={`card border h-100 ${
+            emailConfig.provider === 'SES' ? 'border-primary shadow-sm' : ''
+          }`}
+        >
+          <div className="card-header bg-primary-subtle d-flex justify-content-between align-items-center">
+            <span className="fw-semibold text-primary-emphasis">
+              <i className="bi bi-cloud-check me-2"></i>1. AWS SES (Shared AWS_S3 Group)
+            </span>
+            {emailConfig.provider === 'SES' && (
+              <span className="badge bg-primary">Active Provider</span>
+            )}
+          </div>
+          <div className="card-body">
+            {renderSecretBadgeRow('AWS_REGION', 'AWS Region')}
+            {renderSecretBadgeRow('AWS_ACCESS_KEY_ID', 'AWS Access Key ID')}
+            {renderSecretBadgeRow('AWS_SECRET_ACCESS_KEY', 'AWS Secret Access Key')}
+            <div className="small text-muted mt-2">
+              <i className="bi bi-lock-fill me-1 text-secondary"></i>
+              Uses shared credentials from <code>AWS_S3</code> group in Secret Manager.
+            </div>
+          </div>
         </div>
       </div>
-      <div className="col-md-6">
-        <label className="form-label fw-semibold">SMTP Username / Email</label>
-        <input
-          type="text"
-          className="form-control"
-          value={emailConfig.smtpUser || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpUser: e.target.value }))}
-          placeholder="your-email@gmail.com"
-        />
-      </div>
-      <div className="col-md-6">
-        <label className="form-label fw-semibold">SMTP Password / App Password</label>
-        <input
-          type="password"
-          className="form-control"
-          value={emailConfig.smtpPass || ''}
-          onChange={(e) => setEmailConfig((p) => ({ ...p, smtpPass: e.target.value }))}
-          placeholder="SMTP or App Password"
-        />
+
+      <div className="col-12 col-xl-6">
+        <div
+          className={`card border h-100 ${
+            emailConfig.provider === 'SMTP' ? 'border-success shadow-sm' : ''
+          }`}
+        >
+          <div className="card-header bg-success-subtle d-flex justify-content-between align-items-center">
+            <span className="fw-semibold text-success-emphasis">
+              <i className="bi bi-envelope-at me-2"></i>2. SMTP Server (EMAIL Group)
+            </span>
+            {emailConfig.provider === 'SMTP' && (
+              <span className="badge bg-success">Active Provider</span>
+            )}
+          </div>
+          <div className="card-body">
+            {renderSecretBadgeRow('SMTP_HOST', 'SMTP Host')}
+            {renderSecretBadgeRow('SMTP_PORT', 'SMTP Port')}
+            {renderSecretBadgeRow('SMTP_USER', 'SMTP Username / Email')}
+            {renderSecretBadgeRow('SMTP_PASS', 'SMTP Password / App Password')}
+            <div className="small text-muted mt-2">
+              <i className="bi bi-lock-fill me-1 text-secondary"></i>
+              Managed via <code>EMAIL</code> group in Secret Manager &amp; cached on startup.
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Send Test Email Box */}
