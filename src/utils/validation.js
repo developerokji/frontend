@@ -143,7 +143,7 @@ export const serviceValidationSchema = yup.object().shape({
   status: yup
     .string()
     .required('Status is required')
-    .oneOf(['on', 'off'], 'Please select a valid status')
+    .oneOf(['active', 'inactive'], 'Please select a valid status')
     .notOneOf(['', 'null', 'undefined'], 'Please select a status'),
   service_details: yup
     .string()

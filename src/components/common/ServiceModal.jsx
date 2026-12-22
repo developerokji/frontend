@@ -31,7 +31,7 @@ const ServiceModal = ({ show, handleClose, handleSave, editMode = false, service
       sale_price: '',
       category_id: '',
       sub_category_id: '',
-      status: 'on',
+      status: 'active',
       service_details: '',
       service_included: '',
       service_excluded: ''
@@ -64,7 +64,7 @@ const ServiceModal = ({ show, handleClose, handleSave, editMode = false, service
         sale_price: '',
         category_id: '',
         sub_category_id: '',
-        status: 'on',
+        status: 'active',
         service_details: '',
         service_included: '',
         service_excluded: ''
@@ -321,8 +321,8 @@ const ServiceModal = ({ show, handleClose, handleSave, editMode = false, service
                     error={errors.status?.message}
                     icon="bi-list-check"
                     options={[
-                      { value: 'on', label: 'Active' },
-                      { value: 'off', label: 'Inactive' }
+                      { value: 'active', label: 'Active' },
+                      { value: 'inactive', label: 'Inactive' }
                     ]}
                     required
                   />
