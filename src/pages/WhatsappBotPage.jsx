@@ -23,19 +23,14 @@ const WhatsappBotPage = () => {
   });
 
   const [config, setConfig] = useState({
-    phoneNumberId: '',
-    wabaId: '',
-    accessToken: '',
-    verifyToken: 'okji_whatsapp_verify_2026',
     businessPhone: '',
     aiProvider: 'hybrid',
     aiModel: 'gpt-4o-mini',
-    openaiApiKey: '',
-    geminiApiKey: '',
     welcomeMessage:
       'Namaste! Welcome to *OKJI Home Services*. How can I help you book a service today?',
     catalogDisplayMode: 'list',
     isEnabled: true,
+    secretManager: null,
   });
 
   // Simulator state
@@ -865,56 +860,47 @@ const WhatsappBotPage = () => {
                 </div>
               </div>
               <div className="card-body">
+                <div className="alert alert-light border small mb-3">
+                  <i className="bi bi-shield-lock-fill text-success me-2"></i>
+                  <strong>Zero API Keys in Database:</strong> Meta WhatsApp Cloud API tokens and
+                  OpenAI/Gemini keys are loaded once on server startup from{' '}
+                  <strong>AWS Secrets Manager</strong> into the in-memory cache. Only your bot
+                  switches, catalog mode, AI mode, and greeting are stored in MySQL.
+                </div>
+
                 <h6 className="fw-bold text-success mb-2">1. Meta WhatsApp Cloud API (Graph v21.0)</h6>
-                <div className="row g-3 mb-3">
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">
-                      Phone Number ID (from Meta Portal)
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. 381928391029381"
-                      value={config.phoneNumberId || ''}
-                      onChange={(e) => setConfig({ ...config, phoneNumberId: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">
-                      WhatsApp Business Account (WABA) ID
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="e.g. 102938475610293"
-                      value={config.wabaId || ''}
-                      onChange={(e) => setConfig({ ...config, wabaId: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-12">
-                    <label className="form-label small fw-semibold">
-                      Meta Permanent / System User Access Token
-                    </label>
-                    <input
-                      type="password"
-                      className="form-control"
-                      placeholder="EAAGm0PX4ZCpsBA..."
-                      value={config.accessToken || ''}
-                      onChange={(e) => setConfig({ ...config, accessToken: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">
-                      Webhook Verify Token
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={config.verifyToken || ''}
-                      onChange={(e) => setConfig({ ...config, verifyToken: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-6">
+                <div className="row g-2 mb-3">
+                  {[
+                    { key: 'WHATSAPP_PHONE_NUMBER_ID', label: 'Meta Phone Number ID' },
+                    { key: 'WHATSAPP_WABA_ID', label: 'WhatsApp Business Account (WABA) ID' },
+                    { key: 'WHATSAPP_ACCESS_TOKEN', label: 'Meta System User Access Token' },
+                    { key: 'WHATSAPP_VERIFY_TOKEN', label: 'Webhook Verify Token' },
+                  ].map((item) => {
+                    const loaded = Boolean(
+                      config.secretManager?.configuredKeys?.[item.key]
+                    );
+                    return (
+                      <div className="col-md-6" key={item.key}>
+                        <div className="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border bg-light">
+                          <div>
+                            <div className="fw-semibold small text-dark">{item.label}</div>
+                            <code className="small text-muted">{item.key}</code>
+                          </div>
+                          <span
+                            className={`badge ${
+                              loaded
+                                ? 'bg-success-subtle text-success border border-success'
+                                : 'bg-warning-subtle text-dark border border-warning'
+                            }`}
+                          >
+                            {loaded ? '🔒 Cached' : '⚠️ Not Set'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="col-md-12 mt-2">
                     <label className="form-label small fw-semibold">
                       Business WhatsApp Phone (with country code)
                     </label>
@@ -957,30 +943,33 @@ const WhatsappBotPage = () => {
                       onChange={(e) => setConfig({ ...config, aiModel: e.target.value })}
                     />
                   </div>
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">
-                      OpenAI API Key (Optional in Hybrid mode)
-                    </label>
-                    <input
-                      type="password"
-                      className="form-control"
-                      placeholder="sk-proj-..."
-                      value={config.openaiApiKey || ''}
-                      onChange={(e) => setConfig({ ...config, openaiApiKey: e.target.value })}
-                    />
-                  </div>
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">
-                      Google Gemini API Key (Optional in Hybrid mode)
-                    </label>
-                    <input
-                      type="password"
-                      className="form-control"
-                      placeholder="AIzaSy..."
-                      value={config.geminiApiKey || ''}
-                      onChange={(e) => setConfig({ ...config, geminiApiKey: e.target.value })}
-                    />
-                  </div>
+                  {[
+                    { key: 'OPENAI_API_KEY', label: 'OpenAI API Key (Secret Manager Cache)' },
+                    { key: 'GEMINI_API_KEY', label: 'Google Gemini API Key (Secret Manager Cache)' },
+                  ].map((item) => {
+                    const loaded = Boolean(
+                      config.secretManager?.configuredKeys?.[item.key]
+                    );
+                    return (
+                      <div className="col-md-6" key={item.key}>
+                        <div className="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border bg-light">
+                          <div>
+                            <div className="fw-semibold small text-dark">{item.label}</div>
+                            <code className="small text-muted">{item.key}</code>
+                          </div>
+                          <span
+                            className={`badge ${
+                              loaded
+                                ? 'bg-success-subtle text-success border border-success'
+                                : 'bg-secondary-subtle text-secondary border'
+                            }`}
+                          >
+                            {loaded ? '🔒 Cached' : 'NLP Fallback Active'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                   <div className="col-md-12">
                     <label className="form-label small fw-semibold">Welcome Greeting Message</label>
                     <textarea
