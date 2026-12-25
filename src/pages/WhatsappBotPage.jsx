@@ -23,8 +23,11 @@ const WhatsappBotPage = () => {
   });
 
   const [config, setConfig] = useState({
+    isProd: false,
+    accessToken: '',
     businessPhone: '',
     aiProvider: 'hybrid',
+    sttProvider: 'auto',
     aiModel: 'gpt-4o-mini',
     welcomeMessage:
       'Namaste! Welcome to *OKJI Home Services*. How can I help you book a service today?',
@@ -326,7 +329,7 @@ const WhatsappBotPage = () => {
                   className={`btn ${
                     (config.catalogDisplayMode || 'list') === 'list'
                       ? 'btn-primary fw-semibold'
-                      : 'btn-outline-secondary bg-white'
+                      : 'btn-outline-secondary'
                   }`}
                   onClick={() => handleChangeDisplayMode('list')}
                   title="Compact popup text list (Name & Price)"
@@ -338,7 +341,7 @@ const WhatsappBotPage = () => {
                   className={`btn ${
                     config.catalogDisplayMode === 'option1'
                       ? 'btn-primary fw-semibold'
-                      : 'btn-outline-secondary bg-white'
+                      : 'btn-outline-secondary'
                   }`}
                   onClick={() => handleChangeDisplayMode('option1')}
                   title="Option 1: Category/Sub-Category Image Banner + List & Service Image on Cart"
@@ -350,7 +353,7 @@ const WhatsappBotPage = () => {
                   className={`btn ${
                     config.catalogDisplayMode === 'option2'
                       ? 'btn-primary fw-semibold'
-                      : 'btn-outline-secondary bg-white'
+                      : 'btn-outline-secondary'
                   }`}
                   onClick={() => handleChangeDisplayMode('option2')}
                   title="Option 2: Visual Image + Button Cards for every Category, Sub-Category & Service"
@@ -391,7 +394,9 @@ const WhatsappBotPage = () => {
               <div>
                 <div className="text-muted small">Meta Cloud API Status</div>
                 <div className="fw-bold">
-                  {config.phoneNumberId && config.accessToken ? (
+                  {(config.secretManager?.configuredKeys?.WHATSAPP_PHONE_NUMBER_ID &&
+                    config.secretManager?.configuredKeys?.WHATSAPP_ACCESS_TOKEN) ||
+                  (config.phoneNumberId && config.accessToken) ? (
                     <span className="text-success">● Connected (Direct API)</span>
                   ) : (
                     <span className="text-primary">● Simulator Ready (Add Meta Keys for Live)</span>
@@ -872,8 +877,10 @@ const WhatsappBotPage = () => {
                 <div className="row g-2 mb-3">
                   {[
                     { key: 'WHATSAPP_PHONE_NUMBER_ID', label: 'Meta Phone Number ID' },
-                    { key: 'WHATSAPP_WABA_ID', label: 'WhatsApp Business Account (WABA) ID' },
-                    { key: 'WHATSAPP_ACCESS_TOKEN', label: 'Meta System User Access Token' },
+                    { key: 'WHATSAPP_WABA_ID', label: 'WhatsApp Business (WABA) ID' },
+                    ...(config.isProd
+                      ? [{ key: 'WHATSAPP_ACCESS_TOKEN', label: 'System User Access Token' }]
+                      : []),
                     { key: 'WHATSAPP_VERIFY_TOKEN', label: 'Webhook Verify Token' },
                   ].map((item) => {
                     const loaded = Boolean(
@@ -881,24 +888,48 @@ const WhatsappBotPage = () => {
                     );
                     return (
                       <div className="col-md-6" key={item.key}>
-                        <div className="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border bg-light">
-                          <div>
-                            <div className="fw-semibold small text-dark">{item.label}</div>
-                            <code className="small text-muted">{item.key}</code>
+                        <div className="p-2 px-3 rounded-2 border bg-light h-100">
+                          <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span className="fw-semibold small text-dark">{item.label}</span>
+                            <span
+                              className={`badge flex-shrink-0 ${
+                                loaded
+                                  ? 'bg-success-subtle text-success border border-success'
+                                  : 'bg-warning-subtle text-dark border border-warning'
+                              }`}
+                            >
+                              {loaded ? '🔒 Cached' : '⚠️ Not Set'}
+                            </span>
                           </div>
-                          <span
-                            className={`badge ${
-                              loaded
-                                ? 'bg-success-subtle text-success border border-success'
-                                : 'bg-warning-subtle text-dark border border-warning'
-                            }`}
-                          >
-                            {loaded ? '🔒 Cached' : '⚠️ Not Set'}
-                          </span>
+                          <code className="small text-muted d-block text-break">{item.key}</code>
                         </div>
                       </div>
                     );
                   })}
+
+                  {/* On DEV (!isProd), allow updating the 1-hr temporary Meta Access Token directly in DB */}
+                  {!config.isProd && (
+                    <div className="col-md-12 mt-2">
+                      <label className="form-label small fw-semibold d-flex align-items-center justify-content-between">
+                        <span>
+                          Meta Access Token{' '}
+                          <span className="badge bg-warning text-dark ms-1">
+                            DEV Only — Stored in DB (1-hr Temporary Token)
+                          </span>
+                        </span>
+                        <small className="text-muted fw-normal">
+                          On Prod, this uses <code>WHATSAPP_ACCESS_TOKEN</code> from Secret Manager
+                        </small>
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control font-monospace small"
+                        placeholder="Paste temporary Meta Access Token (EAAG...)"
+                        value={config.accessToken || ''}
+                        onChange={(e) => setConfig({ ...config, accessToken: e.target.value })}
+                      />
+                    </div>
+                  )}
 
                   <div className="col-md-12 mt-2">
                     <label className="form-label small fw-semibold">
@@ -916,56 +947,73 @@ const WhatsappBotPage = () => {
 
                 <hr />
                 <h6 className="fw-bold text-primary mb-2">
-                  2. Conversational AI Engine (OpenAI / Gemini / Hybrid NLP)
+                  2. Conversational AI &amp; Voice Note STT (OpenAI / Gemini / Sarvam / Deepgram)
                 </h6>
                 <div className="row g-3 mb-3">
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold">AI Provider Mode</label>
+                  <div className="col-md-4">
+                    <label className="form-label small fw-semibold">AI Chat Provider</label>
                     <select
                       className="form-select"
                       value={config.aiProvider || 'hybrid'}
                       onChange={(e) => setConfig({ ...config, aiProvider: e.target.value })}
                     >
                       <option value="hybrid">
-                        Hybrid (OpenAI/Gemini + Built-in Hinglish NLP Fallback)
+                        Hybrid (LLM + Built-in Hinglish NLP)
                       </option>
-                      <option value="openai">OpenAI Only (GPT-4o-mini + Whisper Voice Notes)</option>
-                      <option value="gemini">Google Gemini Only (Gemini 1.5 Flash)</option>
+                      <option value="sarvam">Sarvam AI (sarvam-m Indian LLM)</option>
+                      <option value="openai">OpenAI (GPT-4o-mini)</option>
+                      <option value="gemini">Google Gemini (Gemini 1.5 Flash)</option>
                     </select>
                   </div>
-                  <div className="col-md-6">
+                  <div className="col-md-4">
+                    <label className="form-label small fw-semibold">Voice Note STT Provider</label>
+                    <select
+                      className="form-select"
+                      value={config.sttProvider || 'auto'}
+                      onChange={(e) => setConfig({ ...config, sttProvider: e.target.value })}
+                    >
+                      <option value="auto">Auto (Sarvam &rarr; Deepgram &rarr; Whisper &rarr; Gemini)</option>
+                      <option value="sarvam">Sarvam AI (saaras:v2 Hindi/Hinglish STT)</option>
+                      <option value="deepgram">Deepgram (Nova-2 Fast STT)</option>
+                      <option value="openai">OpenAI Whisper (whisper-1)</option>
+                      <option value="gemini">Google Gemini Audio</option>
+                    </select>
+                  </div>
+                  <div className="col-md-4">
                     <label className="form-label small fw-semibold">LLM Model Name</label>
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="gpt-4o-mini or gemini-1.5-flash"
+                      placeholder="gpt-4o-mini, gemini-1.5-flash, sarvam-m"
                       value={config.aiModel || ''}
                       onChange={(e) => setConfig({ ...config, aiModel: e.target.value })}
                     />
                   </div>
                   {[
-                    { key: 'OPENAI_API_KEY', label: 'OpenAI API Key (Secret Manager Cache)' },
-                    { key: 'GEMINI_API_KEY', label: 'Google Gemini API Key (Secret Manager Cache)' },
+                    { key: 'SARVAM_API_KEY', label: 'Sarvam AI Key (STT + LLM)' },
+                    { key: 'DEEPGRAM_API_KEY', label: 'Deepgram Key (Nova-2 STT)' },
+                    { key: 'OPENAI_API_KEY', label: 'OpenAI Key (GPT + Whisper)' },
+                    { key: 'GEMINI_API_KEY', label: 'Google Gemini Key' },
                   ].map((item) => {
                     const loaded = Boolean(
                       config.secretManager?.configuredKeys?.[item.key]
                     );
                     return (
                       <div className="col-md-6" key={item.key}>
-                        <div className="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border bg-light">
-                          <div>
-                            <div className="fw-semibold small text-dark">{item.label}</div>
-                            <code className="small text-muted">{item.key}</code>
+                        <div className="p-2 px-3 rounded-2 border bg-light h-100">
+                          <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <span className="fw-semibold small text-dark">{item.label}</span>
+                            <span
+                              className={`badge flex-shrink-0 ${
+                                loaded
+                                  ? 'bg-success-subtle text-success border border-success'
+                                  : 'bg-secondary-subtle text-secondary border'
+                              }`}
+                            >
+                              {loaded ? '🔒 Cached' : 'Optional'}
+                            </span>
                           </div>
-                          <span
-                            className={`badge ${
-                              loaded
-                                ? 'bg-success-subtle text-success border border-success'
-                                : 'bg-secondary-subtle text-secondary border'
-                            }`}
-                          >
-                            {loaded ? '🔒 Cached' : 'NLP Fallback Active'}
-                          </span>
+                          <code className="small text-muted d-block text-break">{item.key}</code>
                         </div>
                       </div>
                     );

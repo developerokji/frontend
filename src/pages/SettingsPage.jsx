@@ -272,28 +272,25 @@ const SettingsPage = () => {
   const renderSecretBadgeRow = (keyName, label) => {
     const loaded = isSecretLoaded(keyName);
     return (
-      <div
-        key={keyName}
-        className="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 px-3 rounded-2 border bg-light mb-2"
-      >
-        <div className="min-w-0">
-          <div className="fw-semibold small text-dark text-break">{label}</div>
-          <code className="small text-muted text-break">{keyName}</code>
+      <div key={keyName} className="p-2 px-3 rounded-2 border bg-light mb-2">
+        <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+          <span className="fw-semibold small text-dark">{label}</span>
+          <span
+            className={`badge flex-shrink-0 ${
+              loaded
+                ? 'bg-success-subtle text-success border border-success'
+                : 'bg-warning-subtle text-dark border border-warning'
+            }`}
+          >
+            <i
+              className={`bi ${
+                loaded ? 'bi-shield-lock-fill' : 'bi-exclamation-circle'
+              } me-1`}
+            ></i>
+            {loaded ? 'Cached' : 'Not Set'}
+          </span>
         </div>
-        <span
-          className={`badge flex-shrink-0 ${
-            loaded
-              ? 'bg-success-subtle text-success border border-success'
-              : 'bg-warning-subtle text-dark border border-warning'
-          }`}
-        >
-          <i
-            className={`bi ${
-              loaded ? 'bi-shield-lock-fill' : 'bi-exclamation-circle'
-            } me-1`}
-          ></i>
-          {loaded ? 'Cached' : 'Not Set'}
-        </span>
+        <code className="small text-muted d-block text-break">{keyName}</code>
       </div>
     );
   };
