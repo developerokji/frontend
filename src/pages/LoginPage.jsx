@@ -40,8 +40,11 @@ const LoginPage = () => {
       });
 
       if (response.success) {
-        // Set auth token
+        // Set auth token & refresh token
         localStorage.setItem('authToken', response.data.token);
+        if (response.data.refreshToken) {
+          localStorage.setItem('refreshToken', response.data.refreshToken);
+        }
 
         // Save user data
         localStorage.setItem('userData', JSON.stringify(response.data.user));

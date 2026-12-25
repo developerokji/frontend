@@ -61,11 +61,36 @@ export const authAPI = {
     }
   },
 
-  logout: async () => {
+  refreshToken: async (refreshToken) => {
     try {
-      const response = await api.post('/users/logout');
+      const tokenToUse = refreshToken || localStorage.getItem('refreshToken');
+      const response = await api.post('/auth/refresh-token', {
+        refreshToken: tokenToUse,
+      });
+      if (response?.data?.token) {
+        localStorage.setItem('authToken', response.data.token);
+      }
+      if (response?.data?.refreshToken) {
+        localStorage.setItem('refreshToken', response.data.refreshToken);
+      }
       return response;
     } catch (error) {
+      console.error('Refresh Token API Error:', error);
+      throw error;
+    }
+  },
+
+  logout: async () => {
+    try {
+      const refreshToken = localStorage.getItem('refreshToken');
+      await api.post('/auth/logout', { refreshToken }).catch(() => {});
+      const response = await api.post('/users/logout').catch(() => ({ success: true }));
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('refreshToken');
+      return response;
+    } catch (error) {
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('refreshToken');
       console.error('Logout API Error:', error);
       throw error;
     }
