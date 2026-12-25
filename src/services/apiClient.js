@@ -55,10 +55,11 @@ apiClient.interceptors.request.use(
   },
 );
 
-// Response interceptor
+let refreshPromise = null;
+
+// Response interceptor with automatic silent refresh_token rotation on 401
 apiClient.interceptors.response.use(
   (response) => {
-    // Log response in development
     if (process.env.NODE_ENV === "development") {
       console.log(
         `✅ API Response: ${response.config.method?.toUpperCase()} ${response.config.url}`,
@@ -71,45 +72,60 @@ apiClient.interceptors.response.use(
 
     return response.data;
   },
-  (error) => {
-    // Handle different error types
-    if (error.response) {
-      // Server responded with error status
-      const { status, data } = error.response;
+  async (error) => {
+    const originalRequest = error.config;
 
-      console.error(`❌ API Error: ${status} ${error.config.url}`, {
+    if (error.response) {
+      const { status, data } = error.response;
+      const reqUrl = String(originalRequest?.url || "");
+      const isAuthEndpoint =
+        reqUrl.includes("/auth/login") ||
+        reqUrl.includes("/auth/refresh-token") ||
+        reqUrl.includes("/auth/verify-otp");
+
+      // Automatic silent token refresh on 401
+      if (status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
+        const storedRefreshToken = localStorage.getItem("refreshToken");
+        if (storedRefreshToken) {
+          originalRequest._retry = true;
+          try {
+            if (!refreshPromise) {
+              refreshPromise = axios
+                .post(`${prod}/auth/refresh-token`, {
+                  refreshToken: storedRefreshToken,
+                })
+                .then((res) => res.data?.data || null)
+                .finally(() => {
+                  refreshPromise = null;
+                });
+            }
+
+            const refreshed = await refreshPromise;
+            if (refreshed?.token) {
+              localStorage.setItem("authToken", refreshed.token);
+              if (refreshed.refreshToken) {
+                localStorage.setItem("refreshToken", refreshed.refreshToken);
+              }
+              apiClient.defaults.headers.common.Authorization = `Bearer ${refreshed.token}`;
+              originalRequest.headers = originalRequest.headers || {};
+              originalRequest.headers.Authorization = `Bearer ${refreshed.token}`;
+              return apiClient(originalRequest);
+            }
+          } catch (refreshErr) {
+            console.warn("Silent refresh_token failed, clearing session:", refreshErr);
+            localStorage.removeItem("authToken");
+            localStorage.removeItem("refreshToken");
+          }
+        }
+      }
+
+      console.error(`❌ API Error: ${status} ${originalRequest?.url}`, {
         message: data?.message || "Unknown error",
         data: data,
       });
-
-      // Handle specific status codes
-      switch (status) {
-        case 401:
-          // Unauthorized - redirect to login (temporarily disabled until auth API is ready)
-          // localStorage.removeItem('authToken');
-          // window.location.href = '/login';
-          console.error("Unauthorized access - auth API not ready yet");
-          break;
-        case 403:
-          // Forbidden
-          console.error("Access denied");
-          break;
-        case 404:
-          // Not found
-          console.error("Resource not found");
-          break;
-        case 500:
-          // Server error
-          console.error("Server error");
-          break;
-        default:
-          console.error(`HTTP Error: ${status}`);
-      }
     } else if (error.request) {
-      // Request was made but no response received
       console.error("❌ Network Error: No response received", error.request);
     } else {
-      // Something else happened
       console.error("❌ Error:", error.message);
     }
 
@@ -165,9 +181,24 @@ export const api = {
     return localStorage.getItem("authToken");
   },
 
-  // Remove auth token
+  // Set refresh token
+  setRefreshToken: (refreshToken) => {
+    if (refreshToken) {
+      localStorage.setItem("refreshToken", refreshToken);
+    } else {
+      localStorage.removeItem("refreshToken");
+    }
+  },
+
+  // Get refresh token
+  getRefreshToken: () => {
+    return localStorage.getItem("refreshToken");
+  },
+
+  // Remove auth token & refresh token
   removeAuthToken: () => {
     localStorage.removeItem("authToken");
+    localStorage.removeItem("refreshToken");
     delete apiClient.defaults.headers.common.Authorization;
   },
 };
