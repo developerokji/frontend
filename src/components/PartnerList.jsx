@@ -20,17 +20,31 @@ const PartnerList = () => {
   const [successMsg, setSuccessMsg] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 350);
+  const [subscriptionFilter, setSubscriptionFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [selectedFile, setSelectedFile] = useState(null);
   const [limit, setLimit] = useState(25);
 
+  const formatShortDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return '';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  };
+
   const loadPartners = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await partnersAPI.getAll(currentPage, limit, debouncedSearch);
+      const response = await partnersAPI.getAll(
+        currentPage,
+        limit,
+        debouncedSearch,
+        subscriptionFilter,
+      );
       if (response?.data && response.data.items) {
         setPartners(response.data.items);
         setTotalItems(response.data.meta?.totalItems ?? response.data.items.length);
@@ -62,7 +76,7 @@ const PartnerList = () => {
 
   useEffect(() => {
     loadPartners();
-  }, [currentPage, debouncedSearch, limit]);
+  }, [currentPage, debouncedSearch, limit, subscriptionFilter]);
 
   const handleShowModal = () => {
     setEditMode(false);
@@ -188,7 +202,7 @@ const PartnerList = () => {
         <div className="card-body p-2 p-sm-3 w-100 min-w-0">
           {/* Search & Page Size Toolbar */}
           <div className="row g-2 mb-3 align-items-center">
-            <div className="col-12 col-md-6 col-lg-5">
+            <div className="col-12 col-md-5 col-lg-4">
               <div className="input-group input-group-sm">
                 <span className="input-group-text bg-white">
                   <i className="bi bi-search text-muted"></i>
@@ -214,7 +228,51 @@ const PartnerList = () => {
                 )}
               </div>
             </div>
-            <div className="col-12 col-md-6 col-lg-3 ms-md-auto">
+            <div className="col-12 col-sm-7 col-md-4 col-lg-5">
+              <div className="btn-group btn-group-sm w-100" role="group" aria-label="Subscription Plan Filter">
+                <button
+                  type="button"
+                  className={`btn ${subscriptionFilter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => {
+                    setSubscriptionFilter('all');
+                    setCurrentPage(1);
+                  }}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${subscriptionFilter === 'active' ? 'btn-success' : 'btn-outline-success'}`}
+                  onClick={() => {
+                    setSubscriptionFilter('active');
+                    setCurrentPage(1);
+                  }}
+                >
+                  Active Plan
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${subscriptionFilter === 'expired' ? 'btn-danger' : 'btn-outline-danger'}`}
+                  onClick={() => {
+                    setSubscriptionFilter('expired');
+                    setCurrentPage(1);
+                  }}
+                >
+                  Expired Plan
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${subscriptionFilter === 'none' ? 'btn-secondary' : 'btn-outline-secondary'}`}
+                  onClick={() => {
+                    setSubscriptionFilter('none');
+                    setCurrentPage(1);
+                  }}
+                >
+                  No Plan
+                </button>
+              </div>
+            </div>
+            <div className="col-12 col-sm-5 col-md-3 col-lg-3 ms-md-auto">
               <PaginationDropdown
                 limit={limit}
                 onLimitChange={handleLimitChange}
@@ -275,14 +333,17 @@ const PartnerList = () => {
                 >
                   <thead className="table-light">
                     <tr>
-                      <th style={{ width: '7%' }}>#</th>
-                      <th style={{ width: '24%' }}>Partner Name</th>
-                      <th style={{ width: '27%' }}>Contact (Phone & Email)</th>
-                      <th style={{ width: '16%' }}>Category</th>
-                      <th style={{ width: '11%' }} className="text-center">
-                        Status
+                      <th style={{ width: '6%' }}>#</th>
+                      <th style={{ width: '20%' }}>Partner Name</th>
+                      <th style={{ width: '23%' }}>Contact (Phone & Email)</th>
+                      <th style={{ width: '14%' }}>Category</th>
+                      <th style={{ width: '15%' }} className="text-center">
+                        Subscription
                       </th>
-                      <th style={{ width: '15%' }} className="text-end">
+                      <th style={{ width: '9%' }} className="text-center">
+                        Account
+                      </th>
+                      <th style={{ width: '13%' }} className="text-end">
                         Actions
                       </th>
                     </tr>
@@ -292,6 +353,7 @@ const PartnerList = () => {
                       const srNo = (currentPage - 1) * limit + index + 1;
                       const isActive = record.accountStatus === 'active';
                       const isDeleting = deletingId === record.id;
+                      const subStatus = record.subscriptionStatus || 'none';
 
                       return (
                         <tr key={record.id ?? index}>
@@ -329,7 +391,54 @@ const PartnerList = () => {
                             </span>
                           </td>
 
-                          {/* Status */}
+                          {/* Subscription */}
+                          <td className="text-center">
+                            {subStatus === 'active' ? (
+                              <div>
+                                <span
+                                  className="badge bg-success-subtle text-success border border-success-subtle text-uppercase"
+                                  style={{ fontSize: '0.7rem' }}
+                                >
+                                  Active Plan
+                                </span>
+                                {record.packageName && (
+                                  <div
+                                    className="small text-muted text-truncate mt-1"
+                                    style={{ fontSize: '0.72rem' }}
+                                    title={record.packageName}
+                                  >
+                                    {record.packageName} ({record.remainingLeads ?? 0} left)
+                                  </div>
+                                )}
+                              </div>
+                            ) : subStatus === 'expired' ? (
+                              <div>
+                                <span
+                                  className="badge bg-danger text-uppercase"
+                                  style={{ fontSize: '0.7rem' }}
+                                >
+                                  Expired
+                                </span>
+                                {record.planEndDate && (
+                                  <div
+                                    className="small text-danger mt-1"
+                                    style={{ fontSize: '0.7rem' }}
+                                  >
+                                    Exp: {formatShortDate(record.planEndDate)}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span
+                                className="badge bg-light text-muted border text-uppercase"
+                                style={{ fontSize: '0.7rem' }}
+                              >
+                                No Plan
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Account Status */}
                           <td className="text-center">
                             <span
                               className={`badge ${

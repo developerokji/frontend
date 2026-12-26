@@ -704,11 +704,13 @@ export const clientsAPI = {
 
 // Partners API
 export const partnersAPI = {
-  getAll: async (page = 1, limit = 25, search = '') => {
+  getAll: async (page = 1, limit = 25, search = '', subscriptionStatus = '') => {
     try {
-      const response = await api.get('/admin/users', {
-        params: { page, limit, search, role: 'partner' }
-      });
+      const params = { page, limit, search, role: 'partner' };
+      if (subscriptionStatus && subscriptionStatus !== 'all') {
+        params.subscriptionStatus = subscriptionStatus;
+      }
+      const response = await api.get('/admin/users', { params });
       return response.data;
     } catch (error) {
       console.error('Partners API Error:', error);

@@ -84,7 +84,70 @@ const SubscriptionPartner = () => {
         <div className="card-body p-2 p-sm-3 w-100 min-w-0">
           {/* Toolbar */}
           <div className="row g-2 mb-3 align-items-center">
-            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
+            <div className="col-12 col-md-5 col-lg-4">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-white">
+                  <i className="bi bi-search text-muted"></i>
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search partner, phone, package..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <i className="bi bi-x"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="col-12 col-sm-6 col-md-4 col-lg-4">
+              <div className="btn-group btn-group-sm w-100" role="group" aria-label="Subscription Status Filter">
+                <button
+                  type="button"
+                  className={`btn ${status === 'active' ? 'btn-success' : 'btn-outline-success'}`}
+                  onClick={() => {
+                    setStatus('active');
+                    setCurrentPage(1);
+                  }}
+                >
+                  Active
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${status === 'expired' ? 'btn-danger' : 'btn-outline-danger'}`}
+                  onClick={() => {
+                    setStatus('expired');
+                    setCurrentPage(1);
+                  }}
+                >
+                  Expired
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${status === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => {
+                    setStatus('all');
+                    setCurrentPage(1);
+                  }}
+                >
+                  All
+                </button>
+              </div>
+            </div>
+            <div className="col-12 col-sm-6 col-md-3 col-lg-3 ms-md-auto">
               <PaginationDropdown
                 limit={limit}
                 onLimitChange={handleLimitChange}

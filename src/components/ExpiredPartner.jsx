@@ -83,7 +83,36 @@ const ExpiredPartner = () => {
         <div className="card-body p-2 p-sm-3 w-100 min-w-0">
           {/* Toolbar */}
           <div className="row g-2 mb-3 align-items-center">
-            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
+            <div className="col-12 col-md-6 col-lg-5">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-white">
+                  <i className="bi bi-search text-muted"></i>
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Search expired partner name, phone, email, package..."
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setCurrentPage(1);
+                    }}
+                  >
+                    <i className="bi bi-x"></i>
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="col-12 col-sm-6 col-md-4 col-lg-3 ms-md-auto">
               <PaginationDropdown
                 limit={limit}
                 onLimitChange={handleLimitChange}
@@ -129,11 +158,12 @@ const ExpiredPartner = () => {
                 >
                   <thead className="table-light">
                     <tr>
-                      <th style={{ width: '7%' }}>#</th>
-                      <th style={{ width: '30%' }}>Partner</th>
-                      <th style={{ width: '25%' }}>Package & Category</th>
-                      <th style={{ width: '13%' }}>Price</th>
-                      <th style={{ width: '15%' }}>Expiry Date</th>
+                      <th style={{ width: '6%' }}>#</th>
+                      <th style={{ width: '26%' }}>Partner</th>
+                      <th style={{ width: '22%' }}>Package & Category</th>
+                      <th style={{ width: '10%' }}>Price</th>
+                      <th style={{ width: '13%' }}>Leads Used</th>
+                      <th style={{ width: '13%' }}>Expiry Date</th>
                       <th style={{ width: '10%' }} className="text-center">
                         Status
                       </th>
@@ -143,7 +173,9 @@ const ExpiredPartner = () => {
                     {subscriptions.map((record, index) => {
                       const srNo = (currentPage - 1) * limit + index + 1;
                       const finalPrice = record.packagePrice || record.packageAmount || 0;
-                      const isStyleActive = record.status === 'active' || record.status === 'on';
+                      const allocated = Number(record.allocatedLeads ?? 0);
+                      const consumed = Number(record.consumedLeads ?? 0);
+                      const daysAgo = Number(record.daysSinceExpiry ?? 0);
 
                       return (
                         <tr key={record.subscriptionId ?? record.id ?? index}>
@@ -187,24 +219,49 @@ const ExpiredPartner = () => {
                             <span className="fw-bold text-success">₹{finalPrice}</span>
                           </td>
 
+                          {/* Leads Used */}
+                          <td>
+                            {allocated > 0 ? (
+                              <div className="small">
+                                <span className="fw-bold text-primary">{consumed}</span>
+                                <span className="text-muted"> / {allocated}</span>
+                              </div>
+                            ) : (
+                              <span className="text-muted small">—</span>
+                            )}
+                          </td>
+
                           {/* Expiry Date */}
                           <td>
                             <div className="small fw-semibold text-dark text-nowrap">
                               <i className="bi bi-calendar-x me-1 text-danger"></i>
                               {formatDate(record.planEndDate)}
                             </div>
+                            {daysAgo > 0 && (
+                              <div className="text-danger" style={{ fontSize: '0.72rem' }}>
+                                {daysAgo} {daysAgo === 1 ? 'day' : 'days'} ago
+                              </div>
+                            )}
                           </td>
 
                           {/* Status */}
                           <td className="text-center">
                             <span
-                              className={`badge ${
-                                isStyleActive ? 'bg-success' : 'bg-danger'
-                              } text-uppercase`}
+                              className="badge bg-danger text-uppercase"
                               style={{ fontSize: '0.72rem' }}
                             >
                               {record.status || 'expired'}
                             </span>
+                            {record.hasActivePlan && (
+                              <div className="mt-1">
+                                <span
+                                  className="badge bg-success-subtle text-success border border-success-subtle"
+                                  style={{ fontSize: '0.65rem' }}
+                                >
+                                  Renewed
+                                </span>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       );
