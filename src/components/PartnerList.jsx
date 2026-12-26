@@ -228,48 +228,25 @@ const PartnerList = () => {
                 )}
               </div>
             </div>
-            <div className="col-12 col-sm-7 col-md-4 col-lg-5">
-              <div className="btn-group btn-group-sm w-100" role="group" aria-label="Subscription Plan Filter">
-                <button
-                  type="button"
-                  className={`btn ${subscriptionFilter === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
-                  onClick={() => {
-                    setSubscriptionFilter('all');
+            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-white text-muted">
+                  <i className="bi bi-funnel me-1"></i>Plan
+                </span>
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Subscription Plan Filter"
+                  value={subscriptionFilter}
+                  onChange={(e) => {
+                    setSubscriptionFilter(e.target.value);
                     setCurrentPage(1);
                   }}
                 >
-                  All
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${subscriptionFilter === 'active' ? 'btn-success' : 'btn-outline-success'}`}
-                  onClick={() => {
-                    setSubscriptionFilter('active');
-                    setCurrentPage(1);
-                  }}
-                >
-                  Active Plan
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${subscriptionFilter === 'expired' ? 'btn-danger' : 'btn-outline-danger'}`}
-                  onClick={() => {
-                    setSubscriptionFilter('expired');
-                    setCurrentPage(1);
-                  }}
-                >
-                  Expired Plan
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${subscriptionFilter === 'none' ? 'btn-secondary' : 'btn-outline-secondary'}`}
-                  onClick={() => {
-                    setSubscriptionFilter('none');
-                    setCurrentPage(1);
-                  }}
-                >
-                  No Plan
-                </button>
+                  <option value="all">All Partners</option>
+                  <option value="active">Active Plan</option>
+                  <option value="expired">Expired Plan</option>
+                  <option value="none">No Plan</option>
+                </select>
               </div>
             </div>
             <div className="col-12 col-sm-5 col-md-3 col-lg-3 ms-md-auto">

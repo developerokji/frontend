@@ -113,38 +113,24 @@ const SubscriptionPartner = () => {
                 )}
               </div>
             </div>
-            <div className="col-12 col-sm-6 col-md-4 col-lg-4">
-              <div className="btn-group btn-group-sm w-100" role="group" aria-label="Subscription Status Filter">
-                <button
-                  type="button"
-                  className={`btn ${status === 'active' ? 'btn-success' : 'btn-outline-success'}`}
-                  onClick={() => {
-                    setStatus('active');
+            <div className="col-12 col-sm-6 col-md-4 col-lg-3">
+              <div className="input-group input-group-sm">
+                <span className="input-group-text bg-white text-muted">
+                  <i className="bi bi-funnel me-1"></i>Status
+                </span>
+                <select
+                  className="form-select form-select-sm"
+                  aria-label="Subscription Status Filter"
+                  value={status}
+                  onChange={(e) => {
+                    setStatus(e.target.value);
                     setCurrentPage(1);
                   }}
                 >
-                  Active
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${status === 'expired' ? 'btn-danger' : 'btn-outline-danger'}`}
-                  onClick={() => {
-                    setStatus('expired');
-                    setCurrentPage(1);
-                  }}
-                >
-                  Expired
-                </button>
-                <button
-                  type="button"
-                  className={`btn ${status === 'all' ? 'btn-primary' : 'btn-outline-primary'}`}
-                  onClick={() => {
-                    setStatus('all');
-                    setCurrentPage(1);
-                  }}
-                >
-                  All
-                </button>
+                  <option value="active">Active</option>
+                  <option value="expired">Expired</option>
+                  <option value="all">All</option>
+                </select>
               </div>
             </div>
             <div className="col-12 col-sm-6 col-md-3 col-lg-3 ms-md-auto">

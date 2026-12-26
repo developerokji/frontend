@@ -106,6 +106,8 @@ const SettingsPage = () => {
     smtpSecure: false,
     autoSendOnPayment: true,
     autoSendOnComplete: true,
+    clientReceiptEnabled: true,
+    partnerReceiptEnabled: true,
   });
   const [testEmailTo, setTestEmailTo] = useState('');
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
@@ -873,6 +875,83 @@ const SettingsPage = () => {
                 >
                   Use SMTP
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Flutter App PDF Bill Receipt Visibility Control Card */}
+      <div className="col-12">
+        <div className="card border bg-white">
+          <div className="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <h6 className="fw-bold mb-1 d-flex align-items-center gap-2">
+                <i className="bi bi-file-earmark-pdf-fill text-danger"></i>
+                Flutter App Bill Receipt (Preview &amp; PDF Download) Control
+              </h6>
+              <small className="text-muted">
+                Control whether the <strong>Preview Bill</strong> and <strong>Download PDF</strong>{' '}
+                buttons are enabled in the Customer and Partner Flutter apps. Leave ON when no
+                restriction is needed.
+              </small>
+            </div>
+
+            <div className="d-flex flex-wrap align-items-center gap-3">
+              <div className="d-flex align-items-center gap-2">
+                <span className="small fw-semibold text-secondary">Customer App:</span>
+                <div className="btn-group btn-group-sm" role="group">
+                  <button
+                    type="button"
+                    className={`btn fw-semibold ${
+                      emailConfig.clientReceiptEnabled !== false
+                        ? 'btn-success'
+                        : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setEmailConfig((p) => ({ ...p, clientReceiptEnabled: true }))}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn fw-semibold ${
+                      emailConfig.clientReceiptEnabled === false
+                        ? 'btn-danger'
+                        : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setEmailConfig((p) => ({ ...p, clientReceiptEnabled: false }))}
+                  >
+                    OFF
+                  </button>
+                </div>
+              </div>
+
+              <div className="d-flex align-items-center gap-2">
+                <span className="small fw-semibold text-secondary">Partner App:</span>
+                <div className="btn-group btn-group-sm" role="group">
+                  <button
+                    type="button"
+                    className={`btn fw-semibold ${
+                      emailConfig.partnerReceiptEnabled !== false
+                        ? 'btn-success'
+                        : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setEmailConfig((p) => ({ ...p, partnerReceiptEnabled: true }))}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn fw-semibold ${
+                      emailConfig.partnerReceiptEnabled === false
+                        ? 'btn-danger'
+                        : 'btn-outline-secondary'
+                    }`}
+                    onClick={() => setEmailConfig((p) => ({ ...p, partnerReceiptEnabled: false }))}
+                  >
+                    OFF
+                  </button>
+                </div>
               </div>
             </div>
           </div>
